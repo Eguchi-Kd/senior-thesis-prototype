@@ -4,7 +4,15 @@
 入力は select_sample.py が出力した採用セッションのフォルダ（<export>/sample）。
 
 使い方:
-    python analyze_primary.py <export_フォルダ>/sample
+    python analyze_primary.py <export_フォルダ>/sample [--allow-versions 2026-10-10,2026-10-11]
+
+版の扱い（分析計画 6. / 6.1）
+  - 既定：採用データに複数の版があれば止める（黙って合算しない）
+  - --allow-versions：指定した版だけで構成されているときに限り統合する（指定外の版があれば止める）。
+    統合時は、両版を合わせた主要評価に加えて、感度分析として
+      (a) 版ごとの主要評価（同じ手法）
+      (b) 差（事後−事前）＝切片＋版の中心化ダミー の最小二乗（切片＝人数で重み付けた平均差で、区間は版の違いを除いた残差から。係数＝後の版−先の版。t分布95%区間）
+    を出力する。保存済みの版番号は変更しない
 
 主要評価：事前→事後のテスト正答数の差（各6問）
   - 検定：Wilcoxon 符号順位検定（両側）scipy.stats.wilcoxon(zero_method="pratt", method="approx", correction=False)
@@ -83,7 +91,32 @@ def primary(pre, post, p):
     p(f"差の平均 {diff.mean():.2f}、ブートストラップ95%区間 [{lo:.2f}, {hi:.2f}]（{N_BOOT}回, seed={SEED}）")
 
 
-def main(folder):
+def version_adjusted(diff, ver, versions, p):
+    """感度分析：差を「切片＋版の中心化ダミー」で最小二乗回帰する（2版のときのみ）"""
+    if len(versions) != 2:
+        p("版を説明変数に加えた分析：2版のときのみ実行")
+        return
+    counts = [int((ver == v).sum()) for v in versions]
+    if min(counts) < 2:
+        p(f"版を説明変数に加えた分析：一方の版の人数が2人未満のため推定しない（{dict(zip(versions, counts))}）")
+        return
+    dummy = (ver == versions[1]).astype(float)
+    X = np.column_stack([np.ones(len(diff)), dummy - dummy.mean()])
+    beta, *_ = np.linalg.lstsq(X, diff, rcond=None)
+    resid = diff - X @ beta
+    dof = len(diff) - X.shape[1]
+    if dof <= 0:
+        p("版を説明変数に加えた分析：自由度が足りないため推定しない")
+        return
+    sigma2 = float(resid @ resid) / dof
+    se = np.sqrt(np.diag(sigma2 * np.linalg.inv(X.T @ X)))
+    tq = stats.t.ppf(0.975, dof)
+    for name, bi, si in (("平均差（切片・人数で重み付け。区間は版の違いを除いた残差から）", beta[0], se[0]), (f"版の差（{versions[1]} − {versions[0]}）", beta[1], se[1])):
+        pv = 2 * stats.t.sf(abs(bi / si), dof) if si > 0 else float("nan")
+        p(f"{name}: {bi:.2f}、95%区間 [{bi - tq * si:.2f}, {bi + tq * si:.2f}]、p = {pv:.4f}（最小二乗・t分布, 自由度 {dof}）")
+
+
+def main(folder, allowed=None):
     tests = read(os.path.join(folder, "tests.csv"))
     sessions = {s["sessionId"]: s for s in read(os.path.join(folder, "sessions.csv"))}
     if not tests:
@@ -95,10 +128,15 @@ def main(folder):
     complete = {sid: v for sid, v in by.items() if len(v["pre"]) == N_ITEMS and len(v["post"]) == N_ITEMS}
     missing = len(by) - len(complete)
 
-    # 異なる版を合算しない（分析計画 6.）
+    # 異なる版を黙って合算しない（分析計画 6.）。--allow-versions で明示した版だけ統合できる（6.1）
     versions = sorted({sessions.get(sid, {}).get("contentVersion", "") for sid in complete})
-    if len(versions) > 1:
-        sys.exit(f"[ERROR] 採用データに複数の版が含まれています {versions}。select_sample.py で --content-version を指定してください")
+    if allowed:
+        outside = [v for v in versions if v not in allowed]
+        if outside:
+            sys.exit(f"[ERROR] 統合を許可していない版が含まれています {outside}（許可: {sorted(allowed)}）")
+    elif len(versions) > 1:
+        sys.exit(f"[ERROR] 採用データに複数の版が含まれています {versions}。select_sample.py で --content-version を指定するか、"
+                 "分析計画 6.1 に基づいて --allow-versions で統合する版を指定してください")
 
     sids = sorted(complete)
     pre = np.array([sum(b(t["correct"]) for t in complete[s]["pre"]) for s in sids], dtype=float)
@@ -106,8 +144,24 @@ def main(folder):
 
     lines = []
     p = lines.append
-    p(f"対象版: {versions[0] if versions else '-'}（事前・事後がそろわず主解析から除外: {missing} 名）")
+    ver = np.array([sessions.get(s, {}).get("contentVersion", "") for s in sids])
+    label = " + ".join(versions) if versions else "-"
+    p(f"対象版: {label}（事前・事後がそろわず主解析から除外: {missing} 名）")
+    if len(versions) > 1:
+        p("※ 分析計画 6.1 により両版を合わせた主要評価。版ごとの結果と版を調整した結果は下の感度分析を参照")
     primary(pre, post, p)
+
+    # 感度分析：版ごと・版を説明変数に加えた結果（統合したときだけ）
+    if len(versions) > 1:
+        p("")
+        p("── 感度分析：版ごとの主要評価 ──")
+        for v in versions:
+            p(f"[版 {v}]")
+            ix = ver == v
+            primary(pre[ix], post[ix], p)
+        p("")
+        p("── 感度分析：版を説明変数に加えた結果 ──")
+        version_adjusted(post - pre, ver, versions, p)
 
     # 副次：見逃し・誤警報・d′
     p("")
@@ -200,6 +254,14 @@ def main(folder):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2:
-        sys.exit("使い方: python analyze_primary.py <export_フォルダ>/sample")
-    main(sys.argv[1])
+    args = sys.argv[1:]
+    allowed = None
+    if "--allow-versions" in args:
+        i = args.index("--allow-versions")
+        if i + 1 >= len(args):
+            sys.exit("--allow-versions には版をカンマ区切りで指定してください")
+        allowed = {v.strip() for v in args[i + 1].split(",") if v.strip()}
+        del args[i : i + 2]
+    if len(args) < 1:
+        sys.exit("使い方: python analyze_primary.py <export_フォルダ>/sample [--allow-versions 版1,版2]")
+    main(args[0], allowed)

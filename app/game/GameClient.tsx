@@ -94,6 +94,7 @@ const PRACTICE_STEPS = [
     key: "decide", title: "答えて決定",
     touch: "詐欺あり／なしと自信の度合いを選んで「決定する」。練習なのでどちらを選んでも大丈夫",
     pc: "詐欺あり／なしと自信の度合いを選んで「決定する」。練習なのでどちらを選んでも大丈夫",
+    sub: "「もう一度調べる」で部屋に戻ったら、「⚖️ 判定する」で判定画面に戻れます",
   },
 ] as const;
 type PracticeKey = (typeof PRACTICE_STEPS)[number]["key"];
@@ -338,9 +339,12 @@ export default function GameClient() {
   const controlsEnabled = !inspectedObj && !showJudge && !lastResult && !practiceDoneModal;
   const step = inPractice ? PRACTICE_STEPS[practiceStep]?.key : undefined;
   // 練習では、いまの段階で使う物のラベルだけを出す（他は隠して迷わないように）
-  const visibleIds = !inPractice ? undefined : step === "phone" ? ["smartphone"] : step === "room" ? ROOM_IDS : [];
-  const showJudgeButton = inPractice ? step === "judge" : phase === "exploring" && currentInspected.length >= 1;
-  const showHintButton = inPractice ? step === "hint" || step === "judge" : phase === "exploring";
+  // 最後の「答えて決定」で判定画面から部屋に戻った（もう一度調べる）ときは、解放済みの物・判定・ヒントをすべて出す
+  const visibleIds = !inPractice
+    ? undefined
+    : step === "phone" ? ["smartphone"] : step === "room" ? ROOM_IDS : step === "decide" ? ["smartphone", ...ROOM_IDS] : [];
+  const showJudgeButton = inPractice ? step === "judge" || step === "decide" : phase === "exploring" && currentInspected.length >= 1;
+  const showHintButton = inPractice ? step === "hint" || step === "judge" || step === "decide" : phase === "exploring";
   const showRecenter = !inPractice || practiceStep >= 1; // 🎯正面は「正面に戻す」の段階から
   // 「下にスクロール」の合図と画面下の操作説明は、練習と第1問だけ（操作に慣れた2問目以降は出さない）
   const firstRound = inPractice || currentIndex === 0;
@@ -364,7 +368,12 @@ export default function GameClient() {
         <Suspense fallback={null}>
           <Room onInspect={handleInspect} scenario={scenario} visibleIds={visibleIds} />
           {/* 練習→本編、各問の開始で位置と向きを初期位置に戻す */}
-          <FPSControls enabled={controlsEnabled} resetKey={`${stage}-${currentIndex}`} onActivity={inPractice ? onActivity : undefined} />
+          <FPSControls
+            enabled={controlsEnabled}
+            resetKey={`${stage}-${currentIndex}`}
+            onActivity={inPractice ? onActivity : undefined}
+            activityGoal={inPractice && (step === "look" || step === "move") ? step : undefined}
+          />
         </Suspense>
         <PostFX />
       </Canvas>

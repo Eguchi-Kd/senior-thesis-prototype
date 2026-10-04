@@ -47,16 +47,28 @@ export function useJustEnteredFullscreen(ms = 4000): boolean {
 }
 
 const APPLE_HELP = "画面の向きのロックを解除して（コントロールセンターの🔒）、スマホを回してください";
+// 向きを固定できない・失敗したときの案内（端末別。PC は案内しない）
+function helpText(dir: "landscape" | "portrait"): string | null {
+  const d = detectDevice();
+  if (d === "ios") return APPLE_HELP;
+  if (d === "android") return `スマホの自動回転をオンにして、${dir === "landscape" ? "横向き" : "縦向き"}にしてください`;
+  return null;
+}
 
 // dir="landscape"：横向きにする（本編の前）／ dir="portrait"：縦向きに戻す（事後テストの前）
 export function OrientationButton({ dir, dark = true }: { dir: "landscape" | "portrait"; dark?: boolean }) {
   const [lockable, setLockable] = useState(false);
   const [failed, setFailed] = useState(false);
-  useEffect(() => setLockable(canLockOrientation()), []);
+  const [help, setHelp] = useState<string | null>(null);
+  useEffect(() => {
+    setLockable(canLockOrientation());
+    setHelp(helpText(dir));
+  }, [dir]);
 
   const label = dir === "landscape" ? "↻ 横向きにする" : "↻ 縦向きに戻す";
   if (!lockable || failed) {
-    return <p className={`text-sm leading-relaxed ${dark ? "text-gray-300" : "text-gray-600"}`}>{APPLE_HELP}</p>;
+    if (!help) return null;
+    return <p className={`text-sm leading-relaxed ${dark ? "text-gray-300" : "text-gray-600"}`}>{help}</p>;
   }
   return (
     <button

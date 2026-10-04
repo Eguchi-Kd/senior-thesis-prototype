@@ -29,15 +29,19 @@ const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // enabled=false（調査パネル・判定画面などを開いている間）は入力を捨てて移動・旋回しない
 // resetKey：値が変わったら位置と向きを初期値に戻す（本編の各問の開始で使う）
-// onActivity：見回す・進む・正面に戻す を初めて一定量行ったときに通知（操作練習の段階の判定用）
+// onActivity：見回す・進む を一定量行ったとき、正面に戻すを押したときに通知（操作練習の段階の判定用）
+// activityGoal：いまの練習の段階（"look" | "move"）。この種類の操作だけを、段階が変わってから数える
+//   （先に別の段階の操作をしても達成を使い切らない。カメラ位置のリセット resetKey とは別）
 export function FPSControls({
   enabled = true,
   resetKey,
   onActivity,
+  activityGoal,
 }: {
   enabled?: boolean;
   resetKey?: string | number;
   onActivity?: (kind: "move" | "look" | "recenter") => void;
+  activityGoal?: "look" | "move";
 }) {
   const { camera, gl } = useThree();
   const moveDir = useRef({ x: 0, y: 0 });      // 左スティック / WASD（保持）
@@ -45,11 +49,27 @@ export function FPSControls({
   const pitchRef = useRef(0);
   const yawRef = useRef(0);
   const recenter = useRef<{ fromYaw: number; fromPitch: number; t: number } | null>(null);
-  const progress = useRef({ look: 0, move: 0, reported: { move: false, look: false } });
+  const progress = useRef({ amount: 0, reported: false });
   const onActivityRef = useRef(onActivity);
+  const goalRef = useRef(activityGoal);
   useEffect(() => {
     onActivityRef.current = onActivity;
   }, [onActivity]);
+  // 練習の段階が変わったら、達成用の累計を0から数え直す
+  useEffect(() => {
+    goalRef.current = activityGoal;
+    progress.current = { amount: 0, reported: false };
+  }, [activityGoal]);
+  // いまの段階の操作量を足し、閾値に達したら一度だけ通知する
+  const addProgress = (kind: "look" | "move", amount: number, threshold: number) => {
+    const p = progress.current;
+    if (goalRef.current !== kind || p.reported) return;
+    p.amount += amount;
+    if (p.amount >= threshold) {
+      p.reported = true;
+      onActivityRef.current?.(kind);
+    }
+  };
 
   // 位置と向きを初期値へ（初回と resetKey の変化時）
   useEffect(() => {
@@ -189,11 +209,7 @@ export function FPSControls({
       pitchRef.current = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, pitchRef.current - pitchD)); // 上へなぞる＝上を向く
       lookDelta.current = { x: 0, y: 0 };
       recenter.current = null;
-      progress.current.look += Math.abs(yawD) + Math.abs(pitchD);
-      if (!progress.current.reported.look && progress.current.look >= LOOK_ACTIVITY_RAD) {
-        progress.current.reported.look = true;
-        onActivityRef.current?.("look");
-      }
+      addProgress("look", Math.abs(yawD) + Math.abs(pitchD), LOOK_ACTIVITY_RAD);
     }
     camera.rotation.y = yawRef.current;
     camera.rotation.x = pitchRef.current;
@@ -209,11 +225,7 @@ export function FPSControls({
       camera.position.y = PLAYER_HEIGHT;
       camera.position.x = Math.max(-LIMIT_X, Math.min(LIMIT_X, camera.position.x));
       camera.position.z = Math.max(-LIMIT_Z, Math.min(LIMIT_Z, camera.position.z));
-      progress.current.move += before.distanceTo(camera.position);
-      if (!progress.current.reported.move && progress.current.move >= MOVE_ACTIVITY_M) {
-        progress.current.reported.move = true;
-        onActivityRef.current?.("move");
-      }
+      addProgress("move", before.distanceTo(camera.position), MOVE_ACTIVITY_M);
     }
   });
 
