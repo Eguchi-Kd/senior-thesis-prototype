@@ -1,0 +1,5 @@
+{
+  "description": "PixelLab で生成したアセットの記録。再生成できるようにプロンプト・サイズ・palette・生成IDを残す（設計計画 §3.1）。段階6で追記する。",
+  "palette": "palette.json",
+  "assets": []
+}

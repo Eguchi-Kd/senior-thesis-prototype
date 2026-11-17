@@ -1,0 +1,27 @@
+{
+  "name": "desk-office-20",
+  "description": "照合型ゲーム（/desk）用の固定パレット。低彩度の事務所・窓口。PixelLab の全生成で palette に渡し、CSS 側も同じ値を使う。",
+  "palette_name": "Desk Office 20",
+  "colors": [
+    { "id": "ink",         "hex": "#1b1a21", "role": "輪郭線・最暗部" },
+    { "id": "shadow",      "hex": "#3a3845", "role": "影・暗い背景" },
+    { "id": "slate",       "hex": "#6b6878", "role": "中間グレー・金属" },
+    { "id": "ash",         "hex": "#a8a5b0", "role": "明るいグレー・UI枠" },
+    { "id": "wall",        "hex": "#bfb59f", "role": "壁・ベージュ" },
+    { "id": "paperShade",  "hex": "#d9d2bf", "role": "紙の影・古い紙" },
+    { "id": "paper",       "hex": "#f1ede2", "role": "紙・書類の地" },
+    { "id": "white",       "hex": "#ffffff", "role": "ハイライト・画面の光" },
+    { "id": "woodDark",    "hex": "#6e4a32", "role": "机の天板（暗）" },
+    { "id": "woodLight",   "hex": "#9c6f4a", "role": "机の天板（明）" },
+    { "id": "skinLight",   "hex": "#f2c9a4", "role": "肌（明）" },
+    { "id": "skinMid",     "hex": "#d8a07a", "role": "肌（中）" },
+    { "id": "skinDark",    "hex": "#a86f4e", "role": "肌（暗）" },
+    { "id": "hair",        "hex": "#4a3326", "role": "髪・革" },
+    { "id": "navy",        "hex": "#2f4a7a", "role": "制服・ネクタイ・青スタンプの影" },
+    { "id": "blue",        "hex": "#3f7fc4", "role": "青スタンプ『問題なし』・リンク" },
+    { "id": "red",         "hex": "#c2413b", "role": "赤スタンプ『詐欺の疑い』" },
+    { "id": "redDark",     "hex": "#7d2a28", "role": "赤スタンプの影・警告" },
+    { "id": "yellow",      "hex": "#e9c24a", "role": "電球（ヒント）・注意" },
+    { "id": "green",       "hex": "#5f9a5c", "role": "正解・観葉植物" }
+  ]
+}
