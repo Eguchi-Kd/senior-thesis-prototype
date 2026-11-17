@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { CaseScreen } from "@/components/desk/CaseScreen";
+import { CaseFeedback } from "@/components/desk/CaseFeedback";
 import { buildDayPlans, scenarioForCase } from "@/lib/desk/days";
 import { toCase } from "@/lib/desk/scenarioAdapter";
 import { INITIAL_TRUST } from "@/lib/desk/scoring";
@@ -9,7 +10,7 @@ import type { CaseLog } from "@/lib/desk/types";
 
 /**
  * 照合型ゲーム本編の画面切り替え。
- * 段階2：`/desk?case=<scenarioId>` で案件画面1件だけを表示し、判定後はログを表示する（確認用）。
+ * 段階2〜3：`/desk?case=<scenarioId>` で案件画面1件→判定後の画面→ログ（確認用）を表示する。
  * 3日間の流れ（タイトル・導入・日次レポート・結末）は段階4〜5で追加する。
  * 設計：docs/照合型ゲーム本編_設計計画.md
  */
@@ -31,6 +32,7 @@ export default function DeskClient() {
 // 1件だけ遊ぶ確認用の画面
 function SingleCase({ scenarioId }: { scenarioId: number }) {
   const [log, setLog] = useState<CaseLog | null>(null);
+  const [seenLog, setSeenLog] = useState(false);
   const plan = useMemo(() => {
     const plans = buildDayPlans();
     const found = plans.find((p) => p.caseIds.includes(scenarioId)) ?? plans[0];
@@ -52,9 +54,21 @@ function SingleCase({ scenarioId }: { scenarioId: number }) {
     );
   }
   if (log) {
+    if (!seenLog) {
+      return (
+        <CaseFeedback
+          caseData={caseData}
+          log={log}
+          trust={INITIAL_TRUST + log.scoreDelta}
+          newCard={true}
+          nextLabel="ログを見る"
+          onNext={() => setSeenLog(true)}
+        />
+      );
+    }
     return (
       <main className="h-dvh overflow-auto p-4">
-        <h2 className="font-pixel text-xl font-bold">判定を記録しました（段階3で判定後の画面に置き換え）</h2>
+        <h2 className="font-pixel text-xl font-bold">記録（確認用）</h2>
         <p className="mt-1 text-base">
           {log.decision === "report" ? "詐欺の疑い" : "問題なし"}・確信度 {log.confidence}・決め手の照合 {log.keyPairCompared ? "あり" : "なし"}・信頼度 {log.scoreDelta >= 0 ? "+" : ""}
           {log.scoreDelta}
