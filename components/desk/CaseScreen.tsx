@@ -1,11 +1,14 @@
 "use client";
 
-import { useCallback, useMemo, useReducer, useRef } from "react";
+import { useCallback, useMemo, useReducer, useRef, useState } from "react";
 import type { Case, CaseLog, Confidence, Decision, DocId, FieldRef, Mark } from "@/lib/desk/types";
 import type { DayPlan } from "@/lib/desk/days";
 import { caseReducer, finishCase, initialCaseState, visibleComparisons, type CaseState } from "@/lib/desk/caseState";
 import { refKey } from "@/lib/desk/fieldRef";
 import { SCORE_HINT } from "@/lib/desk/scoring";
+import { getPersona } from "@/lib/desk/personas";
+import { asset } from "@/lib/basePath";
+import { Portrait } from "./Portrait";
 import { DocumentPanel } from "./DocumentPanel";
 import { PhonePanel } from "./PhonePanel";
 import { CompareTray } from "./CompareTray";
@@ -47,6 +50,9 @@ export function CaseScreen({ caseData, day, indexInDay, casesInDay, order, trust
     initialCaseState(Date.now(), caseData.documents[0]?.docId ?? "calendar", dialogueSkipped),
   );
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const persona = getPersona(caseData.scenarioId);
+  // 相談者の顔が実際に表示できたか（画像が無い環境では false のまま。ログの portraitShown）
+  const [portraitShown, setPortraitShown] = useState(false);
 
   const now = () => Date.now();
   const onOpenDoc = useCallback((docId: DocId) => dispatch({ type: "openDoc", docId, now: Date.now() }), []);
@@ -56,7 +62,7 @@ export function CaseScreen({ caseData, day, indexInDay, casesInDay, order, trust
   const onPickConfidence = (confidence: Confidence) => dispatch({ type: "pickConfidence", confidence });
   const onStamp = () => {
     dispatch({ type: "setStampOpen", open: false });
-    onDecided(finishCase(caseData, s, { day, order, now: now(), portraitShown: false }));
+    onDecided(finishCase(caseData, s, { day, order, now: now(), portraitShown }));
   };
 
   const selectedKeys = useMemo(() => s.selected.map(refKey), [s.selected]);
@@ -64,9 +70,17 @@ export function CaseScreen({ caseData, day, indexInDay, casesInDay, order, trust
   const heading = caseData.isPractice ? "練習" : `${day}日目　案件 ${indexInDay}/${casesInDay}`;
 
   return (
-    <div ref={rootRef} className="relative grid h-dvh grid-rows-[auto_minmax(0,1fr)_auto] gap-1.5 overflow-hidden p-1.5">
-      {/* 上：窓口（背景・相談者の顔は段階6で差し替え） */}
-      <header className="flex items-center gap-2 rounded-lg bg-[var(--desk-wall)] px-3 py-1 text-[var(--desk-ink)]">
+    <div ref={rootRef} className="relative grid h-dvh grid-rows-[auto_minmax(0,1fr)_auto] gap-1.5 overflow-clip p-1.5">
+      {/* 上：窓口（背景は PixelLab の窓口カウンター。文字が読めるよう半透明の壁色を重ねる） */}
+      <header
+        className="pixelated flex items-center gap-2 rounded-lg px-2 py-1 text-[var(--desk-ink)]"
+        style={{
+          backgroundImage: `linear-gradient(rgba(191,181,159,0.86), rgba(191,181,159,0.86)), url(${asset("/desk/bg/counter.png")})`,
+          backgroundSize: "cover",
+          backgroundPosition: "center 30%",
+        }}
+      >
+        <Portrait id={persona.portrait} fallback={persona.name[0]} size={44} onShown={() => setPortraitShown(true)} />
         <div className="min-w-0 flex-1">
           <p className="font-pixel text-sm font-bold text-[var(--desk-slate)]">{heading}</p>
           {caseData.isPractice ? (
@@ -80,6 +94,8 @@ export function CaseScreen({ caseData, day, indexInDay, casesInDay, order, trust
           onClick={() => dispatch({ type: "openRulebook", now: now() })}
           className="font-pixel min-h-11 rounded-md bg-[var(--desk-navy)] px-3 text-base font-bold text-white"
         >
+          {/* eslint-disable-next-line @next/next/no-img-element -- ピクセル絵のアイコン */}
+          <img src={asset("/desk/props/rulebook.png")} alt="" width={24} height={24} className="pixelated mr-1 inline-block align-[-5px]" />
           ルール
         </button>
         <button
@@ -89,7 +105,9 @@ export function CaseScreen({ caseData, day, indexInDay, casesInDay, order, trust
             s.hintUsed ? "bg-[var(--desk-paper-shade)] text-[var(--desk-slate)]" : "bg-[var(--desk-yellow)] text-[var(--desk-ink)]"
           }`}
         >
-          💡 ヒント
+          {/* eslint-disable-next-line @next/next/no-img-element -- ピクセル絵のアイコン */}
+          <img src={asset("/desk/props/bulb.png")} alt="" width={24} height={24} className="pixelated mr-1 inline-block align-[-5px]" />
+          ヒント
         </button>
         <div className="font-pixel text-right leading-tight">
           <p className="text-[13px] text-[var(--desk-slate)]">信頼度</p>

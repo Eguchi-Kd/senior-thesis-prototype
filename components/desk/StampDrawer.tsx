@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Confidence, Decision } from "@/lib/desk/types";
+import { asset } from "@/lib/basePath";
 
 interface Props {
   open: boolean;
@@ -65,6 +66,7 @@ export function StampDrawer({ open, decision, confidence, onClose, onPickDecisio
               <StampButton
                 active={decision === "report"}
                 color="var(--desk-red)"
+                icon="/desk/props/stamp_red.png"
                 label="詐欺の疑い"
                 sub="止める"
                 stamping={stamping && decision === "report"}
@@ -73,6 +75,7 @@ export function StampDrawer({ open, decision, confidence, onClose, onPickDecisio
               <StampButton
                 active={decision === "ignore"}
                 color="var(--desk-blue)"
+                icon="/desk/props/stamp_blue.png"
                 label="問題なし"
                 sub="通す"
                 stamping={stamping && decision === "ignore"}
@@ -116,6 +119,7 @@ export function StampDrawer({ open, decision, confidence, onClose, onPickDecisio
 function StampButton({
   active,
   color,
+  icon,
   label,
   sub,
   stamping,
@@ -123,6 +127,7 @@ function StampButton({
 }: {
   active: boolean;
   color: string;
+  icon: string;
   label: string;
   sub: string;
   stamping: boolean;
@@ -136,6 +141,8 @@ function StampButton({
       className="relative min-h-16 flex-1 overflow-hidden rounded-xl border-4 bg-[var(--desk-paper)] px-2 py-1 text-left"
       style={{ borderColor: active ? color : "var(--desk-paper-shade)" }}
     >
+      {/* eslint-disable-next-line @next/next/no-img-element -- ピクセル絵のスタンプ */}
+      <img src={asset(icon)} alt="" width={48} height={48} className="pixelated float-right -mr-1 -mt-1" />
       <span className="font-pixel block text-xl font-bold" style={{ color }}>
         {label}
       </span>

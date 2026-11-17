@@ -6,6 +6,7 @@ import type { Case, CaseLog } from "@/lib/desk/types";
 import { getPersona, reactionFor } from "@/lib/desk/personas";
 import { scoreCase } from "@/lib/desk/scoring";
 import { TacticCard } from "./TacticCard";
+import { Portrait } from "./Portrait";
 
 interface Props {
   caseData: Case;
@@ -70,11 +71,15 @@ export function CaseFeedback({ caseData, log, trust, newCard, nextLabel, onNext,
           {practice && <p className="font-pixel text-sm text-[var(--desk-slate)]">練習に正解はありません</p>}
         </div>
 
-        <div className="shrink-0 rounded-lg bg-[var(--desk-wall)] p-2 text-[var(--desk-ink)]">
-          <p className="font-pixel text-[13px] font-bold text-[var(--desk-slate)]">
-            {persona.name}（{persona.role}）
-          </p>
-          <p className="mt-0.5 text-base leading-relaxed">「{reactionFor(caseData.scenarioId, log.outcome)}」</p>
+        <div className="flex shrink-0 gap-2 rounded-lg bg-[var(--desk-wall)] p-2 text-[var(--desk-ink)]">
+          {/* 正解なら安堵、不正解なら困った顔（練習は通常の顔） */}
+          <Portrait id={persona.portrait} expression={practice ? "neutral" : correct ? "happy" : "upset"} fallback={persona.name[0]} size={56} />
+          <div className="min-w-0">
+            <p className="font-pixel text-[13px] font-bold text-[var(--desk-slate)]">
+              {persona.name}（{persona.role}）
+            </p>
+            <p className="mt-0.5 text-base leading-relaxed">「{reactionFor(caseData.scenarioId, log.outcome)}」</p>
+          </div>
         </div>
 
         {!practice && (

@@ -1,5 +1,307 @@
 {
-  "description": "PixelLab で生成したアセットの記録。再生成できるようにプロンプト・サイズ・palette・生成IDを残す（設計計画 §3.1）。段階6で追記する。",
+  "description": "PixelLab で生成したアセットの記録。再生成できるようにプロンプト・サイズ・palette・生成IDを残す（設計計画 §3.1）。作品名・人物名を指すプロンプトは使わない。",
   "palette": "palette.json",
-  "assets": []
+  "generated_on": "2026-11-18",
+  "plan": "Pixel Apprentice（Tier 1）",
+  "total_generations": 129,
+  "not_generated": [
+    {
+      "what": "効果音6種・BGM",
+      "reason": "create_sound_effect は Tier 2 以上が必要で、現在の Tier 1 では生成できない（クレジット残高 $0）"
+    },
+    {
+      "what": "UI枠の9スライス",
+      "reason": "文字や枠の正確さが必要なため CSS で描く方が安定。生成を見送った"
+    }
+  ],
+  "assets": [
+    {
+      "path": "public/desk/portraits/chief.png",
+      "tool": "create_image_pro_flash",
+      "size": "96x96",
+      "job_id": "91201792-5a7b-46e7-aa7f-36bc5deea414",
+      "image_id": "16d3c6e4-2c62-50f7-a924-319dede2e458",
+      "prompt": "pixel art bust portrait, front view, head and shoulders, of a calm middle-aged Japanese woman office supervisor, short dark hair, navy blazer over white shirt, neutral composed expression, muted office colors, clean dark outline, simple shading, transparent background",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 5,
+      "role": "画風の基準（アンカー）"
+    },
+    {
+      "path": "public/desk/portraits/senpai.png",
+      "tool": "create_image_pro_flash",
+      "size": "96x96",
+      "job_id": "620b57aa-4fbc-442f-9e84-2fd5f8529b3f",
+      "image_id": "b06d3921-907b-5e24-9ee1-10b96bdf5b44",
+      "prompt": "pixel art bust portrait, front view, head and shoulders, friendly young Japanese man in his late twenties, office counselor, light gray cardigan over white shirt with lanyard, neutral expression, transparent background",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 5,
+      "style_image": "16d3c6e4-2c62-50f7-a924-319dede2e458"
+    },
+    {
+      "path": "public/desk/portraits/sato.png",
+      "tool": "create_image_pro_flash",
+      "size": "96x96",
+      "job_id": "e07695eb-9b6a-4ccc-856a-2725fb9902ab",
+      "image_id": "7a42c239-0516-5100-a5d2-d6306f166779",
+      "prompt": "pixel art bust portrait, front view, head and shoulders, Japanese university student man around 20, messy short hair, green hoodie, neutral expression, transparent background",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 5,
+      "style_image": "16d3c6e4-2c62-50f7-a924-319dede2e458"
+    },
+    {
+      "path": "public/desk/portraits/tanaka.png",
+      "tool": "create_image_pro_flash",
+      "size": "96x96",
+      "job_id": "f497ccec-6ed9-40e6-bc5f-64189d9b4436",
+      "image_id": "ac2f18ec-57b2-5557-86ca-5f76c6c0d3bb",
+      "prompt": "pixel art bust portrait, front view, head and shoulders, Japanese office worker man in his thirties, glasses, dark suit and blue tie, neutral expression, transparent background",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 5,
+      "style_image": "16d3c6e4-2c62-50f7-a924-319dede2e458"
+    },
+    {
+      "path": "public/desk/portraits/suzuki.png",
+      "tool": "create_image_pro_flash",
+      "size": "96x96",
+      "job_id": "79537970-5638-4156-b46b-392af8979b89",
+      "image_id": "503c452e-b896-5c56-badf-6c354bc74f9d",
+      "prompt": "pixel art bust portrait, front view, head and shoulders, elderly Japanese woman around 70, short gray permed hair, beige cardigan, neutral expression, transparent background",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 5,
+      "style_image": "16d3c6e4-2c62-50f7-a924-319dede2e458"
+    },
+    {
+      "path": "public/desk/portraits/takahashi.png",
+      "tool": "create_image_pro_flash",
+      "size": "96x96",
+      "job_id": "c137f235-b5c3-47c1-88e7-01af1bb17f4c",
+      "image_id": "ab2c044a-c15c-56d4-86b4-7eb73f2cbeae",
+      "prompt": "pixel art bust portrait, front view, head and shoulders, Japanese university student woman around 20, long dark hair in ponytail, red sweater, neutral expression, transparent background",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 5,
+      "style_image": "16d3c6e4-2c62-50f7-a924-319dede2e458"
+    },
+    {
+      "path": "public/desk/portraits/ito.png",
+      "tool": "create_image_pro_flash",
+      "size": "96x96",
+      "job_id": "fdb0aac0-0a0e-4d4b-9c78-e7c57822f069",
+      "image_id": "3d304623-5e8d-57a9-b5a2-75f80317502d",
+      "prompt": "pixel art bust portrait, front view, head and shoulders, cheerful Japanese teenager visiting a school festival, short bob hair, yellow t-shirt, neutral expression, transparent background",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 5,
+      "style_image": "16d3c6e4-2c62-50f7-a924-319dede2e458"
+    },
+    {
+      "path": "public/desk/portraits/watanabe.png",
+      "tool": "create_image_pro_flash",
+      "size": "96x96",
+      "job_id": "007f2fb4-8085-4e74-b59b-45b1421b3954",
+      "image_id": "1509b3c5-14f4-573e-960d-bc207bd5ef23",
+      "prompt": "pixel art bust portrait, front view, head and shoulders, Japanese office worker woman in her forties, shoulder-length hair, beige blouse and dark jacket, neutral expression, transparent background",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 5,
+      "style_image": "16d3c6e4-2c62-50f7-a924-319dede2e458"
+    },
+    {
+      "path": "public/desk/portraits/sato_happy.png",
+      "tool": "edit_image_pro_flash",
+      "size": "96x96",
+      "job_id": "bfd6b5f6-c760-44ab-9865-b8b5fe60399c",
+      "image_id": null,
+      "prompt": "same person, relieved grateful smile, eyes slightly closed, keep outfit and pose identical",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 5,
+      "source_image_id": "7a42c239-0516-5100-a5d2-d6306f166779",
+      "use_color_palette_correction": true
+    },
+    {
+      "path": "public/desk/portraits/sato_upset.png",
+      "tool": "edit_image_pro_flash",
+      "size": "96x96",
+      "job_id": "4a88ab1d-53f1-4b0c-b2d8-61ea0f379224",
+      "image_id": null,
+      "prompt": "same person, upset troubled frown, eyebrows lowered, keep outfit and pose identical",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 5,
+      "source_image_id": "7a42c239-0516-5100-a5d2-d6306f166779",
+      "use_color_palette_correction": true
+    },
+    {
+      "path": "public/desk/portraits/tanaka_happy.png",
+      "tool": "edit_image_pro_flash",
+      "size": "96x96",
+      "job_id": "572b92eb-28ea-4238-ae12-b0f08a0ab405",
+      "image_id": null,
+      "prompt": "same person, relieved grateful smile, eyes slightly closed, keep outfit and pose identical",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 5,
+      "source_image_id": "ac2f18ec-57b2-5557-86ca-5f76c6c0d3bb",
+      "use_color_palette_correction": true
+    },
+    {
+      "path": "public/desk/portraits/tanaka_upset.png",
+      "tool": "edit_image_pro_flash",
+      "size": "96x96",
+      "job_id": "44f8ff1f-4a3d-457a-a19b-c9d53110b68f",
+      "image_id": null,
+      "prompt": "same person, upset troubled frown, eyebrows lowered, keep outfit and pose identical",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 5,
+      "source_image_id": "ac2f18ec-57b2-5557-86ca-5f76c6c0d3bb",
+      "use_color_palette_correction": true
+    },
+    {
+      "path": "public/desk/portraits/suzuki_happy.png",
+      "tool": "edit_image_pro_flash",
+      "size": "96x96",
+      "job_id": "fba01dbd-c63a-4364-a5d5-9a9264a8fbf2",
+      "image_id": null,
+      "prompt": "same person, relieved grateful smile, eyes slightly closed, keep outfit and pose identical",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 5,
+      "source_image_id": "503c452e-b896-5c56-badf-6c354bc74f9d",
+      "use_color_palette_correction": true
+    },
+    {
+      "path": "public/desk/portraits/suzuki_upset.png",
+      "tool": "edit_image_pro_flash",
+      "size": "96x96",
+      "job_id": "fded0261-5ce2-4692-88ff-3d1c7cbad40a",
+      "image_id": null,
+      "prompt": "same person, upset troubled frown, eyebrows lowered, keep outfit and pose identical",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 5,
+      "source_image_id": "503c452e-b896-5c56-badf-6c354bc74f9d",
+      "use_color_palette_correction": true
+    },
+    {
+      "path": "public/desk/portraits/takahashi_happy.png",
+      "tool": "edit_image_pro_flash",
+      "size": "96x96",
+      "job_id": "fc7d769d-d4d2-43da-b4c1-c5658ba93da0",
+      "image_id": null,
+      "prompt": "same person, relieved grateful smile, eyes slightly closed, keep outfit and pose identical",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 5,
+      "source_image_id": "ab2c044a-c15c-56d4-86b4-7eb73f2cbeae",
+      "use_color_palette_correction": true
+    },
+    {
+      "path": "public/desk/portraits/takahashi_upset.png",
+      "tool": "edit_image_pro_flash",
+      "size": "96x96",
+      "job_id": "3b32a1c0-8b66-4dec-a2cf-d42799d09bef",
+      "image_id": null,
+      "prompt": "same person, upset troubled frown, eyebrows lowered, keep outfit and pose identical",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 5,
+      "source_image_id": "ab2c044a-c15c-56d4-86b4-7eb73f2cbeae",
+      "use_color_palette_correction": true
+    },
+    {
+      "path": "public/desk/portraits/ito_happy.png",
+      "tool": "edit_image_pro_flash",
+      "size": "96x96",
+      "job_id": "4314e4cb-27f0-4085-a85d-2c956402b48a",
+      "image_id": null,
+      "prompt": "same person, relieved grateful smile, eyes slightly closed, keep outfit and pose identical",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 5,
+      "source_image_id": "3d304623-5e8d-57a9-b5a2-75f80317502d",
+      "use_color_palette_correction": true
+    },
+    {
+      "path": "public/desk/portraits/ito_upset.png",
+      "tool": "edit_image_pro_flash",
+      "size": "96x96",
+      "job_id": "8eb4a55d-098b-4efb-9368-f8d2d28dbdd6",
+      "image_id": null,
+      "prompt": "same person, upset troubled frown, eyebrows lowered, keep outfit and pose identical",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 5,
+      "source_image_id": "3d304623-5e8d-57a9-b5a2-75f80317502d",
+      "use_color_palette_correction": true
+    },
+    {
+      "path": "public/desk/portraits/watanabe_happy.png",
+      "tool": "edit_image_pro_flash",
+      "size": "96x96",
+      "job_id": "8912f914-94e3-47a1-b94f-9700a61e4b5d",
+      "image_id": null,
+      "prompt": "same person, relieved grateful smile, eyes slightly closed, keep outfit and pose identical",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 5,
+      "source_image_id": "1509b3c5-14f4-573e-960d-bc207bd5ef23",
+      "use_color_palette_correction": true
+    },
+    {
+      "path": "public/desk/portraits/watanabe_upset.png",
+      "tool": "edit_image_pro_flash",
+      "size": "96x96",
+      "job_id": "b2a3cc5e-ea3b-4648-a6dd-51f6ab1acf26",
+      "image_id": null,
+      "prompt": "same person, upset troubled frown, eyebrows lowered, keep outfit and pose identical",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 5,
+      "source_image_id": "1509b3c5-14f4-573e-960d-bc207bd5ef23",
+      "use_color_palette_correction": true
+    },
+    {
+      "path": "public/desk/bg/counter.png",
+      "tool": "create_image_pro_flash",
+      "size": "256x144",
+      "job_id": "64fd4646-3ca6-479a-9b6a-a08eeb2d2950",
+      "image_id": "41b9322c-7d27-5856-b55e-29eb0ff3b68a",
+      "prompt": "pixel art interior background, a small quiet city consultation office reception counter seen from behind the counter, beige wall, a window with soft daylight, a notice board with blank papers, a potted plant, muted low-saturation colors, no people, no text",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 9,
+      "style_image": "16d3c6e4-2c62-50f7-a924-319dede2e458",
+      "no_background": false
+    },
+    {
+      "path": "public/desk/props/stamp_red.png",
+      "tool": "create_image_pro_flash",
+      "size": "48x48",
+      "job_id": "35bd653d-b04f-46a3-85d6-66eb14497602",
+      "image_id": "5612504f-a73e-5071-94f5-32cf65077675",
+      "prompt": "pixel art single object, an office rubber stamp with a dark wooden handle and a red rubber base, side three-quarter view, dark outline, simple shading, no text, transparent background",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 5,
+      "note": "style_image はキャンバスより大きいため不使用。palette で統一"
+    },
+    {
+      "path": "public/desk/props/stamp_blue.png",
+      "tool": "create_image_pro_flash",
+      "size": "48x48",
+      "job_id": "91d3609f-84a1-45ff-bad8-b07624cdcf2c",
+      "image_id": "03227fd7-237b-533a-a765-ef2051ab24d5",
+      "prompt": "pixel art single object, an office rubber stamp with a dark wooden handle and a blue rubber base, side three-quarter view, dark outline, simple shading, no text, transparent background",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 5,
+      "note": "style_image はキャンバスより大きいため不使用。palette で統一"
+    },
+    {
+      "path": "public/desk/props/bulb.png",
+      "tool": "create_image_pro_flash",
+      "size": "32x32",
+      "job_id": "77291241-6243-4753-8d6b-ec3f5ec79f46",
+      "image_id": "38a3707e-7714-5357-9b0a-ea08fc3347c6",
+      "prompt": "pixel art single icon, a glowing yellow light bulb, front view, dark outline, no text, transparent background",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 5,
+      "note": "style_image はキャンバスより大きいため不使用。palette で統一"
+    },
+    {
+      "path": "public/desk/props/rulebook.png",
+      "tool": "create_image_pro_flash",
+      "size": "32x32",
+      "job_id": "d77eff9a-d6a2-4388-99bf-7b21e14999de",
+      "image_id": "783d2120-354b-5480-bcc2-2bab7a176d0d",
+      "prompt": "pixel art single icon, a closed navy blue hardcover rule book with a bookmark ribbon, front view, dark outline, no text, transparent background",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 5,
+      "note": "style_image はキャンバスより大きいため不使用。palette で統一"
+    }
+  ]
 }
