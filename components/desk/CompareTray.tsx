@@ -67,7 +67,7 @@ export function CompareTray({ caseData, selected, history, onMark, onClear, onRe
           type="button"
           disabled={selected.length === 0}
           onClick={onClear}
-          className="font-pixel min-h-11 rounded-md bg-[var(--desk-slate)] px-2 text-sm text-white disabled:opacity-40"
+          className="font-pixel min-h-11 min-w-11 rounded-md bg-[var(--desk-slate)] px-2 text-sm text-white disabled:opacity-40"
           aria-label="選択を外す"
         >
           ✕
@@ -93,7 +93,13 @@ export function CompareTray({ caseData, selected, history, onMark, onClear, onRe
               <span className="max-w-40 truncate">
                 {refLabel(caseData, comparison.a)} ⇄ {refLabel(caseData, comparison.b)}
               </span>
-              <button type="button" onClick={() => onRemove(index)} aria-label="この履歴を削除" className="ml-0.5 px-1 font-bold">
+              <button
+                type="button"
+                onClick={() => onRemove(index)}
+                aria-label="この履歴を削除"
+                // 見た目は小さく、押せる範囲は上下左右に広げる（レイアウトの高さは変えない）
+                className="-my-3 -mr-2 ml-0.5 min-w-11 px-2 py-3 font-bold"
+              >
                 ×
               </button>
             </li>

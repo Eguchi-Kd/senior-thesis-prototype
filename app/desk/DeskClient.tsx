@@ -11,6 +11,7 @@ import { EndingScreen } from "@/components/desk/EndingScreen";
 import { FinalResult } from "@/components/desk/FinalResult";
 import { Dialogue } from "@/components/desk/Dialogue";
 import { DebugLogPanel } from "@/components/desk/DebugLogPanel";
+import { OrientationGuard } from "@/components/desk/OrientationGuard";
 import { buildDayPlans, scenarioForCase } from "@/lib/desk/days";
 import { toCase } from "@/lib/desk/scenarioAdapter";
 import { INITIAL_TRUST } from "@/lib/desk/scoring";
@@ -49,8 +50,18 @@ export default function DeskClient() {
   }, []);
 
   if (!query) return null;
-  if (query.caseId !== null && Number.isFinite(query.caseId)) return <SingleCase scenarioId={query.caseId} />;
-  return <Flow debug={query.debug} trustOverride={query.debug && query.trust !== null && Number.isFinite(query.trust) ? query.trust : null} />;
+  const single = query.caseId !== null && Number.isFinite(query.caseId);
+  return (
+    <>
+      {/* 縦向きのスマホでは横向きを促す（タイトルも含め全画面で。横にすると消える） */}
+      <OrientationGuard />
+      {single ? (
+        <SingleCase scenarioId={query.caseId as number} />
+      ) : (
+        <Flow debug={query.debug} trustOverride={query.debug && query.trust !== null && Number.isFinite(query.trust) ? query.trust : null} />
+      )}
+    </>
+  );
 }
 
 // 3日間の通し
