@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { SPEAKER_NAME, type Line } from "@/lib/desk/story";
 import { Portrait } from "./Portrait";
+import { playSound } from "@/lib/desk/sfx";
 
 interface Props {
   lines: Line[];
@@ -38,7 +39,10 @@ export function Dialogue({ lines, onDone, doneLabel = "はじめる" }: Props) {
   const advance = () => {
     if (!finished) return setShown(full);
     if (last) onDone(false);
-    else setIndex(index + 1);
+    else {
+      playSound("dialogue");
+      setIndex(index + 1);
+    }
   };
 
   return (

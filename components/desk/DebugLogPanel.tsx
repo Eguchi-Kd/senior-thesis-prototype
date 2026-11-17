@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { DeskSession } from "@/lib/desk/types";
 import { downloadSessionJson } from "@/lib/desk/logExport";
+import { soundStatus } from "@/lib/desk/sfx";
 
 interface Props {
   session: DeskSession;
@@ -34,6 +35,15 @@ export function DebugLogPanel({ session, phase }: Props) {
               last S{last.scenarioId} {last.decision} c{last.confidence} {last.correct ? "OK" : "NG"} kp={String(last.keyPairCompared)} rt={last.rtMs}ms
             </p>
           )}
+          {/* 音の読み込み状況（public/desk/sfx/ に置いたファイルが読めたか） */}
+          <p className="mt-1">音：</p>
+          <ul className="grid grid-cols-2">
+            {Object.entries(soundStatus()).map(([name, st]) => (
+              <li key={name} className={st === "loaded" ? "text-green-300" : st === "missing" ? "text-red-300" : "text-gray-400"}>
+                {name} {st === "loaded" ? "○" : st === "missing" ? "×" : "…"}
+              </li>
+            ))}
+          </ul>
           <button
             type="button"
             onClick={() => downloadSessionJson(session)}

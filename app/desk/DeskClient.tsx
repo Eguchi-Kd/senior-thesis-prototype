@@ -16,6 +16,7 @@ import { toCase } from "@/lib/desk/scenarioAdapter";
 import { INITIAL_TRUST } from "@/lib/desk/scoring";
 import { getPersona } from "@/lib/desk/personas";
 import { INTERLUDE } from "@/lib/desk/story";
+import { playSound, preloadSounds, stopSound } from "@/lib/desk/sfx";
 import type { CaseLog, Confidence } from "@/lib/desk/types";
 import { currentDayPlan, currentOrder, currentScenarioId, toDeskSession, useDeskStore, type DeskState } from "@/store/deskStore";
 
@@ -59,6 +60,14 @@ function Flow({ debug, trustOverride }: { debug: boolean; trustOverride: number 
   const scenarioId = currentScenarioId(s);
   const order = currentOrder(s);
   const plans = buildDayPlans(s.caseOrder);
+
+  // BGM：窓口を開けてから日次レポートまで流し、結末で止める。再読み込みで再開した場合も音を読み込み直す
+  useEffect(() => {
+    if (s.phase === "title" || s.phase === "intro") return;
+    preloadSounds();
+    if (s.phase === "ending" || s.phase === "final") stopSound("bgm");
+    else if (s.phase !== "morning") playSound("bgm");
+  }, [s.phase]);
 
   // debug の信頼度上書きは一度だけ反映する（結末の3通りを確認するため）
   useEffect(() => {

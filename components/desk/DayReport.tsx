@@ -6,6 +6,8 @@ import { dayReportLine, SPEAKER_NAME } from "@/lib/desk/story";
 import { scenarioForCase } from "@/lib/desk/days";
 import { Portrait } from "./Portrait";
 import { TacticCard } from "./TacticCard";
+import { useEffect } from "react";
+import { playSound } from "@/lib/desk/sfx";
 
 interface Props {
   day: number;
@@ -26,6 +28,7 @@ export function DayReport({ day, logs, trust, newCards, isLastDay, onNext }: Pro
   const delta = logs.reduce((a, l) => a + l.scoreDelta, 0);
   const line = dayReportLine(misses, falseAlarms);
   const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`);
+  useEffect(() => playSound("dayEnd"), []);
 
   return (
     <main className="grid h-dvh grid-cols-[2fr_3fr] gap-2 p-2">

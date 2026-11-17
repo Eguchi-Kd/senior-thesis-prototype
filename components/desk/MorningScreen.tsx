@@ -4,6 +4,7 @@ import { ScrollPanel } from "@/components/ui/ScrollHint";
 import type { DayPlan } from "@/lib/desk/days";
 import { MORNING, SPEAKER_NAME } from "@/lib/desk/story";
 import { Portrait } from "./Portrait";
+import { SoundToggle } from "./SoundToggle";
 
 interface Props {
   plan: DayPlan;
@@ -46,6 +47,9 @@ export function MorningScreen({ plan, trust, onOpen }: Props) {
               </div>
             </div>
           ))}
+        </div>
+        <div className="flex justify-end">
+          <SoundToggle />
         </div>
         <button
           type="button"

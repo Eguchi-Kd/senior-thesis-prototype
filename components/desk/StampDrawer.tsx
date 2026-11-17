@@ -4,6 +4,7 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Confidence, Decision } from "@/lib/desk/types";
 import { asset } from "@/lib/basePath";
+import { playSound } from "@/lib/desk/sfx";
 
 interface Props {
   open: boolean;
@@ -28,7 +29,8 @@ export function StampDrawer({ open, decision, confidence, onClose, onPickDecisio
   const stamp = () => {
     if (!ready) return;
     setStamping(true);
-    // 押印の見た目が終わってから判定後の画面へ（音は段階6で sfx を足す）
+    playSound("stamp");
+    // 押印の見た目が終わってから判定後の画面へ
     setTimeout(() => {
       setStamping(false);
       onStamp();

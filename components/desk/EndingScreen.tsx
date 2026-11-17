@@ -3,6 +3,8 @@
 import { ENDINGS } from "@/lib/desk/story";
 import { decideEnding } from "@/lib/desk/scoring";
 import { Dialogue } from "./Dialogue";
+import { useEffect } from "react";
+import { playSound } from "@/lib/desk/sfx";
 
 interface Props {
   trust: number;
@@ -12,6 +14,7 @@ interface Props {
 // 結末：終了時の信頼度で3通り（閾値は scoring.ts）
 export function EndingScreen({ trust, onDone }: Props) {
   const ending = ENDINGS[decideEnding(trust)];
+  useEffect(() => playSound("ending"), []);
   return (
     <main className="flex h-dvh flex-col p-3">
       <div className="mb-2 text-center">

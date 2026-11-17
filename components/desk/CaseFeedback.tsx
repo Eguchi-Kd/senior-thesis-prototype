@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect } from "react";
 import { motion } from "framer-motion";
+import { playSound } from "@/lib/desk/sfx";
 import { ScrollPanel } from "@/components/ui/ScrollHint";
 import type { Case, CaseLog } from "@/lib/desk/types";
 import { getPersona, reactionFor } from "@/lib/desk/personas";
@@ -41,6 +43,15 @@ export function CaseFeedback({ caseData, log, trust, newCard, nextLabel, onNext,
     ...(score.hintPenalty !== 0 ? [{ label: "ヒント", value: score.hintPenalty }] : []),
   ];
   const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`);
+
+  // 開いたときに一度だけ：正誤の音、少し遅れて手口カード獲得の音（練習は鳴らさない）
+  useEffect(() => {
+    if (practice) return;
+    playSound(correct ? "correct" : "wrong");
+    if (!correct || !newCard) return;
+    const t = setTimeout(() => playSound("card"), 600);
+    return () => clearTimeout(t);
+  }, [practice, correct, newCard]);
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="grid h-dvh grid-cols-[2fr_3fr] gap-2 p-2">

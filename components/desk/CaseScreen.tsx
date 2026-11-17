@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useReducer, useRef, useState } from "react";
+import { useMemo, useReducer, useRef, useState } from "react";
 import type { Case, CaseLog, Confidence, Decision, DocId, FieldRef, Mark } from "@/lib/desk/types";
 import type { DayPlan } from "@/lib/desk/days";
 import { caseReducer, finishCase, initialCaseState, visibleComparisons, type CaseState } from "@/lib/desk/caseState";
@@ -9,6 +9,8 @@ import { SCORE_HINT } from "@/lib/desk/scoring";
 import { getPersona } from "@/lib/desk/personas";
 import { asset } from "@/lib/basePath";
 import { Portrait } from "./Portrait";
+import { playSound } from "@/lib/desk/sfx";
+import { sameRef } from "@/lib/desk/keyPairs";
 import { DocumentPanel } from "./DocumentPanel";
 import { PhonePanel } from "./PhonePanel";
 import { CompareTray } from "./CompareTray";
@@ -55,9 +57,20 @@ export function CaseScreen({ caseData, day, indexInDay, casesInDay, order, trust
   const [portraitShown, setPortraitShown] = useState(false);
 
   const now = () => Date.now();
-  const onOpenDoc = useCallback((docId: DocId) => dispatch({ type: "openDoc", docId, now: Date.now() }), []);
-  const onTap = useCallback((ref: FieldRef) => dispatch({ type: "toggleField", ref, now: Date.now() }), []);
-  const onMark = (mark: Mark) => dispatch({ type: "mark", mark, now: now() });
+  const onOpenDoc = (docId: DocId) => {
+    if (docId !== s.activeDoc) playSound("paper");
+    dispatch({ type: "openDoc", docId, now: now() });
+  };
+  const onTap = (ref: FieldRef) => {
+    // 選択を外すときは鳴らさない。2つ目が入る（2点が結ばれる）ときは link
+    const deselect = s.selected.some((r) => sameRef(r, ref));
+    if (!deselect) playSound(s.selected.length >= 1 ? "link" : "tap");
+    dispatch({ type: "toggleField", ref, now: now() });
+  };
+  const onMark = (mark: Mark) => {
+    playSound("mark");
+    dispatch({ type: "mark", mark, now: now() });
+  };
   const onPickDecision = (decision: Decision) => dispatch({ type: "pickDecision", decision });
   const onPickConfidence = (confidence: Confidence) => dispatch({ type: "pickConfidence", confidence });
   const onStamp = () => {
@@ -100,7 +113,10 @@ export function CaseScreen({ caseData, day, indexInDay, casesInDay, order, trust
         </button>
         <button
           type="button"
-          onClick={() => dispatch({ type: "openHint", now: now() })}
+          onClick={() => {
+            playSound("hint");
+            dispatch({ type: "openHint", now: now() });
+          }}
           className={`font-pixel min-h-11 rounded-md px-3 text-base font-bold ${
             s.hintUsed ? "bg-[var(--desk-paper-shade)] text-[var(--desk-slate)]" : "bg-[var(--desk-yellow)] text-[var(--desk-ink)]"
           }`}
@@ -129,7 +145,10 @@ export function CaseScreen({ caseData, day, indexInDay, casesInDay, order, trust
         onMark={onMark}
         onClear={() => dispatch({ type: "clearSelection" })}
         onRemove={(index) => dispatch({ type: "removeComparison", index })}
-        onOpenStamp={() => dispatch({ type: "setStampOpen", open: true })}
+        onOpenStamp={() => {
+          playSound("drawer");
+          dispatch({ type: "setStampOpen", open: true });
+        }}
       />
 
       <LinkOverlay containerRef={rootRef} keys={selectedKeys} />
