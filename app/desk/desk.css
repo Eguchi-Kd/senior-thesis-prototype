@@ -1,0 +1,46 @@
+/* 照合型ゲーム（/desk）だけで使う補助スタイル。配色は assets_src/pixellab/palette.json と同じ値 */
+.desk-root {
+  --desk-ink: #1b1a21;
+  --desk-shadow: #3a3845;
+  --desk-slate: #6b6878;
+  --desk-ash: #a8a5b0;
+  --desk-wall: #bfb59f;
+  --desk-paper-shade: #d9d2bf;
+  --desk-paper: #f1ede2;
+  --desk-wood-dark: #6e4a32;
+  --desk-wood-light: #9c6f4a;
+  --desk-navy: #2f4a7a;
+  --desk-blue: #3f7fc4;
+  --desk-red: #c2413b;
+  --desk-red-dark: #7d2a28;
+  --desk-yellow: #e9c24a;
+  --desk-green: #5f9a5c;
+  /* ピクセル画像の整数倍率（スマホ2、PC3）。スプライトは1xで作り image-rendering: pixelated で拡大する */
+  --px: 2;
+  background: var(--desk-shadow);
+  color: var(--desk-paper);
+  min-height: 100dvh;
+}
+
+@media (min-width: 1024px) {
+  .desk-root {
+    --px: 3;
+  }
+}
+
+/* UI見出し・台詞・ボタン（DotGothic16）。証拠文面には使わない */
+.font-pixel {
+  font-family: var(--font-dotgothic), sans-serif;
+}
+
+/* 証拠文面（書類・通知）：通常のゴシック体 16px 以上。決め手がドメイン文字列の違いなので可読性を優先する */
+.evidence {
+  font-family: "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, -apple-system, sans-serif;
+  font-size: 16px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.pixelated {
+  image-rendering: pixelated;
+}

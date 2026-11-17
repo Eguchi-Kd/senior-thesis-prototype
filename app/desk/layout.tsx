@@ -1,4 +1,5 @@
 import { DotGothic16 } from "next/font/google";
+import "./desk.css";
 
 /**
  * /desk 配下だけに DotGothic16（SIL OFL）を配信する。

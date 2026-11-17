@@ -3,6 +3,7 @@
 //    元の scenarios/*.ts と1文字も違わないことを確かめる（研究1との比較の前提）。
 // 2. keyPairs.ts の targetIndex と決め手の組が、実際の行・項目を指していることを確かめる。
 // 3. scoring.ts の増減が設計書 §3.4 の表どおりであること、days.ts の日割りが6件を1回ずつ含むことを確かめる。
+// 4. caseState.ts（案件画面の reducer）を机上で動かし、決め手の照合の判定・履歴上限・判定前に正誤を持たないことを確かめる。
 // 使い方：node scripts/check_desk_text.cjs   （Node 22.6 以降。TypeScript を型消去でそのまま読み込む。新しい依存は入れない）
 // 終了コード：差分や不整合があれば 1。
 
@@ -159,6 +160,68 @@ function checkDays(days, allIds) {
   console.log(`日割り ${plans.map((p) => `${p.day}日目[${p.caseIds.join(",")}]`).join(" ")}`);
 }
 
+// 案件画面の reducer を机上で動かし、決め手の照合をした/しなかったが正しく判定されること、
+// 判定前に正誤が状態に含まれないこと、履歴の上限（表示10件・ログ全件）を確かめる
+function checkCaseState(caseState, keyPairs, toCase, scenarios) {
+  const { initialCaseState, caseReducer, finishCase, visibleComparisons, TRAY_HISTORY_MAX } = caseState;
+  let n = 0;
+  for (const sc of scenarios.filter((x) => x.id !== 0)) {
+    const c = toCase(sc);
+    const kp = c.keyPair;
+    const t0 = 1000;
+    // 1) 決め手の組（docSide[0] ↔ notifSide[0]）を照合 → keyPairCompared=true
+    let s = initialCaseState(t0, c.documents[0].docId);
+    s = caseReducer(s, { type: "toggleField", ref: kp.docSide[0], now: t0 + 100 });
+    s = caseReducer(s, { type: "toggleField", ref: kp.notifSide[0], now: t0 + 200 });
+    check(s.linkEvents.length === 1, `S${sc.id} 2点目で linkEvents が1件になる`);
+    s = caseReducer(s, { type: "mark", mark: "mismatch", now: t0 + 300 });
+    check(s.selected.length === 0 && s.comparisons.length === 1, `S${sc.id} 一致/不一致でトレイが空になる`);
+    check(!("correct" in s) && !("outcome" in s), `S${sc.id} 判定前の状態に正誤が無い`);
+    s = caseReducer(s, { type: "pickDecision", decision: sc.isFraud ? "report" : "ignore" });
+    s = caseReducer(s, { type: "pickConfidence", confidence: 5 });
+    const log = finishCase(c, s, { day: 1, order: 1, now: t0 + 5000, portraitShown: false });
+    check(log.keyPairCompared === true, `S${sc.id} 決め手を照合したのに keyPairCompared=false`);
+    check(log.correct === true && log.scoreDelta === 12, `S${sc.id} 正解・高確信の増減 ${log.scoreDelta} ≠ 12`);
+    check(log.rtMs === 5000, `S${sc.id} rtMs ${log.rtMs} ≠ 5000（開いた t0=1000 → 確定 t0+5000）`);
+
+    // 2) 決め手でない組（資料の1行目 ↔ ダミー通知の本文）だけ照合 → keyPairCompared=false
+    const dummy = c.notifications.find((x) => !x.isTarget);
+    let u = initialCaseState(t0, c.documents[0].docId);
+    u = caseReducer(u, { type: "toggleField", ref: { side: "doc", docId: c.documents[0].docId, line: 0 }, now: t0 + 100 });
+    u = caseReducer(u, { type: "toggleField", ref: { side: "notif", notifIndex: dummy.index, field: "body" }, now: t0 + 200 });
+    u = caseReducer(u, { type: "mark", mark: "match", now: t0 + 300 });
+    u = caseReducer(u, { type: "openHint", now: t0 + 400 });
+    u = caseReducer(u, { type: "pickDecision", decision: sc.isFraud ? "ignore" : "report" });
+    u = caseReducer(u, { type: "pickConfidence", confidence: 2 });
+    const bad = finishCase(c, u, { day: 1, order: 1, now: t0 + 6000, portraitShown: false });
+    check(bad.keyPairCompared === false, `S${sc.id} 決め手でない照合で keyPairCompared=true`);
+    check(bad.correct === false && bad.scoreDelta === -8 && bad.hintUsed && bad.hintAt === 400, `S${sc.id} 不正解・ヒントの増減 ${bad.scoreDelta} ≠ -8`);
+
+    // 3) 3件目のタップは B を置き換える。同じ項目の再タップは外す
+    let v = initialCaseState(t0, c.documents[0].docId);
+    const l0 = { side: "doc", docId: c.documents[0].docId, line: 0 };
+    const l1 = { side: "doc", docId: c.documents[0].docId, line: 1 };
+    v = caseReducer(v, { type: "toggleField", ref: l0, now: t0 });
+    v = caseReducer(v, { type: "toggleField", ref: l1, now: t0 });
+    v = caseReducer(v, { type: "toggleField", ref: kp.notifSide[0], now: t0 });
+    check(v.selected.length === 2 && v.selected[1].side === "notif", `S${sc.id} 3件目が B を置き換えない`);
+    v = caseReducer(v, { type: "toggleField", ref: l0, now: t0 });
+    check(v.selected.length === 1, `S${sc.id} 再タップで選択が外れない`);
+    n += 3;
+  }
+  // 4) 履歴の上限：11件記録すると表示は10件、ログは11件
+  const c1 = toCase(scenarios.find((x) => x.id === 1));
+  let w = initialCaseState(0, "calendar");
+  for (let i = 0; i < TRAY_HISTORY_MAX + 1; i++) {
+    w = caseReducer(w, { type: "toggleField", ref: { side: "doc", docId: "calendar", line: 0 }, now: i });
+    w = caseReducer(w, { type: "toggleField", ref: { side: "doc", docId: "calendar", line: 1 }, now: i });
+    w = caseReducer(w, { type: "mark", mark: "match", now: i });
+  }
+  check(visibleComparisons(w).length === TRAY_HISTORY_MAX && w.comparisons.length === TRAY_HISTORY_MAX + 1, "履歴の上限（表示10件・ログ全件）");
+  check(c1.keyPair !== null, "S1 の決め手");
+  console.log(`案件状態 ${n + 1}通りの机上シミュレーションに不整合なし`);
+}
+
 async function main() {
   const { allScenarios } = await import(pathToFileURL(path.join(ROOT, "lib/scenarios.ts")).href);
   const { practiceScenario } = await import(pathToFileURL(path.join(ROOT, "scenarios/practice.ts")).href);
@@ -166,12 +229,15 @@ async function main() {
   const { keyPairSpecs } = await import(pathToFileURL(path.join(ROOT, "lib/desk/keyPairs.ts")).href);
   const scoring = await import(pathToFileURL(path.join(ROOT, "lib/desk/scoring.ts")).href);
   const days = await import(pathToFileURL(path.join(ROOT, "lib/desk/days.ts")).href);
+  const caseState = await import(pathToFileURL(path.join(ROOT, "lib/desk/caseState.ts")).href);
+  const keyPairs = await import(pathToFileURL(path.join(ROOT, "lib/desk/keyPairs.ts")).href);
 
   const scenarios = [practiceScenario, ...allScenarios];
   check(Object.keys(keyPairSpecs).length === scenarios.length, "keyPairs の件数がシナリオ数と違う");
   for (const s of scenarios) checkScenario(s, toCase, joinDocument, keyPairSpecs[s.id]);
   checkScoring(scoring);
   checkDays(days, allScenarios.map((s) => s.id));
+  checkCaseState(caseState, keyPairs, toCase, scenarios);
 
   if (failures.length) {
     console.error(`\nNG ${failures.length}件`);

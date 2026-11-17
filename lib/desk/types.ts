@@ -91,6 +91,8 @@ export interface Comparison {
   mark: Mark;
   /** 案件を開いてからの経過 ms */
   at: number;
+  /** トレイの履歴から外した（ログには残す） */
+  removed?: boolean;
 }
 
 /** 判定。研究1と同じ値（report＝詐欺の疑い、ignore＝問題なし） */
