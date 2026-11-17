@@ -1,0 +1,187 @@
+// 照合型ゲーム（/desk）のデータ層の確認スクリプト。
+// 1. 6シナリオ＋練習を Case に変換し、資料・通知・hint・explanation・learningPoint・keyPoints の文面が
+//    元の scenarios/*.ts と1文字も違わないことを確かめる（研究1との比較の前提）。
+// 2. keyPairs.ts の targetIndex と決め手の組が、実際の行・項目を指していることを確かめる。
+// 3. scoring.ts の増減が設計書 §3.4 の表どおりであること、days.ts の日割りが6件を1回ずつ含むことを確かめる。
+// 使い方：node scripts/check_desk_text.cjs   （Node 22.6 以降。TypeScript を型消去でそのまま読み込む。新しい依存は入れない）
+// 終了コード：差分や不整合があれば 1。
+
+const fs = require("node:fs");
+const path = require("node:path");
+const { registerHooks } = require("node:module");
+const { pathToFileURL, fileURLToPath } = require("node:url");
+
+const ROOT = path.resolve(__dirname, "..");
+
+// "@/..." と拡張子なしの相対 import を、tsconfig の paths と同じ規則で .ts/.tsx に解決する
+function probe(base) {
+  for (const ext of ["", ".ts", ".tsx", "/index.ts"]) {
+    const p = base + ext;
+    if (fs.existsSync(p) && fs.statSync(p).isFile()) return p;
+  }
+  return null;
+}
+
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    let abs = null;
+    if (specifier.startsWith("@/")) {
+      abs = path.join(ROOT, specifier.slice(2));
+    } else if ((specifier.startsWith("./") || specifier.startsWith("../")) && context.parentURL?.startsWith("file:")) {
+      abs = path.resolve(path.dirname(fileURLToPath(context.parentURL)), specifier);
+    }
+    if (abs) {
+      const file = probe(abs);
+      if (file && /\.tsx?$/.test(file)) {
+        return { url: pathToFileURL(file).href, format: "module-typescript", shortCircuit: true };
+      }
+    }
+    // main() が file: URL で直接読み込む .ts も ESM として扱う（package.json に type が無いための警告を避ける）
+    if (specifier.startsWith("file:") && /\.tsx?$/.test(specifier)) {
+      return { url: specifier, format: "module-typescript", shortCircuit: true };
+    }
+    return nextResolve(specifier, context);
+  },
+});
+
+const failures = [];
+function check(ok, label) {
+  if (!ok) failures.push(label);
+  return ok;
+}
+
+// FieldRef が指す文字列を Case から取り出す（無ければ undefined）
+function resolveRef(c, ref) {
+  if (ref.side === "doc") {
+    const d = c.documents.find((x) => x.docId === ref.docId);
+    return d?.lines[ref.line]?.text;
+  }
+  return c.notifications[ref.notifIndex]?.[ref.field];
+}
+
+function checkScenario(scenario, toCase, joinDocument, spec) {
+  const tag = `S${scenario.id}`;
+  const c = toCase(scenario);
+
+  // 資料：行に分けて戻すと元の content と同一か
+  const docs = scenario.objects.filter((o) => typeof o.content === "string");
+  check(c.documents.length === docs.length, `${tag} 資料の枚数 ${c.documents.length} ≠ ${docs.length}`);
+  for (const o of docs) {
+    const d = c.documents.find((x) => x.docId === o.id);
+    check(!!d, `${tag} 資料 ${o.id} が変換されていない`);
+    if (!d) continue;
+    check(d.label === o.label, `${tag} 資料 ${o.id} のラベルが違う`);
+    check(joinDocument(d) === o.content, `${tag} 資料 ${o.id} の文面が元と違う`);
+  }
+
+  // 通知：件数と各項目が同一か
+  const phone = scenario.objects.find((o) => o.id === "smartphone").content;
+  check(c.notifications.length === phone.length, `${tag} 通知の件数 ${c.notifications.length} ≠ ${phone.length}`);
+  phone.forEach((n, i) => {
+    const m = c.notifications[i];
+    for (const f of ["type", "sender", "senderAddress", "body", "url", "timestamp"]) {
+      check(m?.[f] === n[f], `${tag} 通知[${i}].${f} が元と違う`);
+    }
+    check(m?.isTarget === (i === spec.targetIndex), `${tag} 通知[${i}].isTarget が targetIndex と合わない`);
+  });
+
+  // 解説・ヒント等
+  check(c.hint === scenario.hint, `${tag} hint が違う`);
+  check(c.explanation === scenario.explanation, `${tag} explanation が違う`);
+  check(c.learningPoint === scenario.learningPoint, `${tag} learningPoint が違う`);
+  check(JSON.stringify(c.keyPoints) === JSON.stringify(scenario.keyPoints), `${tag} keyPoints が違う`);
+  check(c.cardEmoji === scenario.cardEmoji, `${tag} cardEmoji が違う`);
+  check(c.isFraud === scenario.isFraud && c.difficulty === scenario.difficulty && c.title === scenario.title, `${tag} isFraud/difficulty/title が違う`);
+
+  // 判定対象と決め手の組
+  check(spec.targetIndex >= 0 && spec.targetIndex < phone.length, `${tag} targetIndex ${spec.targetIndex} が範囲外`);
+  if (scenario.id === 0) {
+    check(c.keyPair === null, `${tag} 練習に決め手がある`);
+  } else {
+    check(c.keyPair !== null, `${tag} 決め手が未定義`);
+    if (c.keyPair) {
+      c.keyPair.docSide.forEach((ref, i) => {
+        const text = resolveRef(c, ref);
+        check(text !== undefined, `${tag} 決め手 docSide[${i}] が存在しない行を指す`);
+        check(typeof text === "string" && text.includes(spec.expect.doc[i]), `${tag} 決め手 docSide[${i}] に「${spec.expect.doc[i]}」が無い：${JSON.stringify(text)}`);
+      });
+      c.keyPair.notifSide.forEach((ref, i) => {
+        const text = resolveRef(c, ref);
+        check(ref.notifIndex === spec.targetIndex, `${tag} 決め手 notifSide[${i}] が相談された通知以外を指す`);
+        check(text !== undefined, `${tag} 決め手 notifSide[${i}] が存在しない項目を指す`);
+        check(typeof text === "string" && text.includes(spec.expect.notif[i]), `${tag} 決め手 notifSide[${i}] に「${spec.expect.notif[i]}」が無い：${JSON.stringify(text)}`);
+      });
+    }
+  }
+
+  const target = c.notifications[spec.targetIndex];
+  console.log(
+    `${tag.padEnd(5)} ${scenario.title.padEnd(14, "　")} 資料${c.documents.length} 通知${c.notifications.length} 対象=[${spec.targetIndex}] ${target.sender}` +
+      `  決め手 ${c.keyPair ? `${c.keyPair.docSide.length}×${c.keyPair.notifSide.length}` : "なし"}`,
+  );
+}
+
+function checkScoring(scoring) {
+  const rows = [
+    // [isFraud, decision, confidence, hintUsed, 期待 delta, 説明]
+    [true, "report", 3, false, 10, "詐欺を止めた（正解）"],
+    [false, "ignore", 3, false, 10, "本物を通した（正解）"],
+    [true, "ignore", 3, false, -5, "見逃し"],
+    [false, "report", 3, false, -5, "止めすぎ"],
+    [true, "report", 5, false, 12, "高確信で正解 +2"],
+    [true, "ignore", 4, false, -7, "高確信で不正解 −2"],
+    [true, "report", 3, true, 7, "ヒント −3"],
+    [false, "report", 5, true, -10, "止めすぎ・高確信・ヒント"],
+  ];
+  for (const [isFraud, decision, confidence, hintUsed, expected, label] of rows) {
+    const r = scoring.scoreCase({ isFraud, decision, confidence, hintUsed });
+    check(r.delta === expected, `採点 ${label}: ${r.delta} ≠ ${expected}`);
+  }
+  check(scoring.decideEnding(scoring.ENDING_HIGH_MIN) === "high", "結末 high の閾値");
+  check(scoring.decideEnding(scoring.ENDING_HIGH_MIN - 1) === "mid", "結末 mid の上端");
+  check(scoring.decideEnding(scoring.ENDING_MID_MIN) === "mid", "結末 mid の閾値");
+  check(scoring.decideEnding(scoring.ENDING_MID_MIN - 1) === "low", "結末 low の上端");
+  check(scoring.SCORE_MISS === scoring.SCORE_FALSE_ALARM, "見逃しと止めすぎの減点が同じ");
+  console.log(`採点  ${rows.length}通り一致、結末の閾値 high≥${scoring.ENDING_HIGH_MIN} / mid≥${scoring.ENDING_MID_MIN}`);
+}
+
+function checkDays(days, allIds) {
+  const plans = days.buildDayPlans();
+  const ids = plans.flatMap((p) => p.caseIds);
+  check(plans.length === 3, `日数 ${plans.length} ≠ 3`);
+  check(ids.length === allIds.length && allIds.every((id) => ids.includes(id)), "日割りが6件を1回ずつ含まない");
+  check(plans[0].practiceFirst && !plans[1].practiceFirst, "練習は1日目だけ");
+  plans.forEach((p) => {
+    check(p.rules.length === p.day, `${p.day}日目のルール数 ${p.rules.length}`);
+    check(p.rules.filter((r) => r.isNew).length === 1, `${p.day}日目の NEW ルールが1つでない`);
+    // 各日に詐欺と安全を混ぜる（既定の順番の方針）
+  });
+  console.log(`日割り ${plans.map((p) => `${p.day}日目[${p.caseIds.join(",")}]`).join(" ")}`);
+}
+
+async function main() {
+  const { allScenarios } = await import(pathToFileURL(path.join(ROOT, "lib/scenarios.ts")).href);
+  const { practiceScenario } = await import(pathToFileURL(path.join(ROOT, "scenarios/practice.ts")).href);
+  const { toCase, joinDocument } = await import(pathToFileURL(path.join(ROOT, "lib/desk/scenarioAdapter.ts")).href);
+  const { keyPairSpecs } = await import(pathToFileURL(path.join(ROOT, "lib/desk/keyPairs.ts")).href);
+  const scoring = await import(pathToFileURL(path.join(ROOT, "lib/desk/scoring.ts")).href);
+  const days = await import(pathToFileURL(path.join(ROOT, "lib/desk/days.ts")).href);
+
+  const scenarios = [practiceScenario, ...allScenarios];
+  check(Object.keys(keyPairSpecs).length === scenarios.length, "keyPairs の件数がシナリオ数と違う");
+  for (const s of scenarios) checkScenario(s, toCase, joinDocument, keyPairSpecs[s.id]);
+  checkScoring(scoring);
+  checkDays(days, allScenarios.map((s) => s.id));
+
+  if (failures.length) {
+    console.error(`\nNG ${failures.length}件`);
+    for (const f of failures) console.error(" - " + f);
+    process.exit(1);
+  }
+  console.log(`\nOK：${scenarios.length}件の文面が元と同一、決め手・採点・日割りに不整合なし`);
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
