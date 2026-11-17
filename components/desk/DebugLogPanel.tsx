@@ -1,0 +1,48 @@
+"use client";
+
+import { useState } from "react";
+import type { DeskSession } from "@/lib/desk/types";
+import { downloadSessionJson } from "@/lib/desk/logExport";
+
+interface Props {
+  session: DeskSession;
+  phase: string;
+}
+
+// ?debug=1 のときだけ出す小さなパネル。現在のフェーズ・信頼度・記録済み件数と、ログの JSON ダウンロード。
+// 研究者の動作確認用で、参加者には出さない
+export function DebugLogPanel({ session, phase }: Props) {
+  const [open, setOpen] = useState(false);
+  const last = session.cases[session.cases.length - 1];
+  return (
+    <div className="pointer-events-auto fixed right-1 top-1 z-[60] text-[12px] leading-tight text-white">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="rounded bg-black/70 px-2 py-1 font-mono"
+        aria-expanded={open}
+      >
+        debug {phase} / 信頼度 {session.trust} / {session.cases.length}件
+      </button>
+      {open && (
+        <div className="mt-1 w-72 rounded bg-black/85 p-2 font-mono">
+          <p>session {session.sessionId}</p>
+          <p>version {session.deskVersion}</p>
+          <p>days(ms) {session.dayDurationsMs.join(", ") || "-"}</p>
+          {last && (
+            <p>
+              last S{last.scenarioId} {last.decision} c{last.confidence} {last.correct ? "OK" : "NG"} kp={String(last.keyPairCompared)} rt={last.rtMs}ms
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={() => downloadSessionJson(session)}
+            className="mt-1 w-full rounded border border-[var(--desk-yellow)] px-2 py-1 text-[var(--desk-yellow)]"
+          >
+            ログをダウンロード（JSON）
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

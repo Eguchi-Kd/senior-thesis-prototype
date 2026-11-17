@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useReducer, useRef } from "react";
 import type { Case, CaseLog, Confidence, Decision, DocId, FieldRef, Mark } from "@/lib/desk/types";
 import type { DayPlan } from "@/lib/desk/days";
-import { caseReducer, finishCase, initialCaseState, visibleComparisons } from "@/lib/desk/caseState";
+import { caseReducer, finishCase, initialCaseState, visibleComparisons, type CaseState } from "@/lib/desk/caseState";
 import { refKey } from "@/lib/desk/fieldRef";
 import { SCORE_HINT } from "@/lib/desk/scoring";
 import { DocumentPanel } from "./DocumentPanel";
@@ -28,13 +28,24 @@ interface Props {
   consultantLine?: string;
   /** 「下にスクロール」の合図を出すか（最初の案件だけ） */
   scrollHint?: boolean;
+  /** 案件前の会話をスキップしたか（ログ用） */
+  dialogueSkipped?: boolean;
   onDecided: (log: CaseLog) => void;
+}
+
+/** 練習の3手順（研究1の8段階は長すぎたため）。状態から「いま何をすればよいか」を決める */
+function practiceStep(s: CaseState): { n: 1 | 2 | 3; text: string } {
+  if (s.docTabViews.length < 2) return { n: 1, text: "① 資料のタブ（メモ・ポスター）をタップして切り替えてみよう" };
+  if (s.comparisons.length === 0) return { n: 2, text: "② 資料の行と通知の項目を1つずつタップして、「一致」か「不一致」を押そう" };
+  return { n: 3, text: "③ 「スタンプ ▲」を開いて、判定と確信度を選んで押そう" };
 }
 
 // 案件画面：資料（左）とスマホ（右）を並べ、2点を選んで照合し、スタンプで判定する。
 // 状態は lib/desk/caseState の reducer に置き、この部品は配線だけを行う
-export function CaseScreen({ caseData, day, indexInDay, casesInDay, order, trust, rules, consultantLine, scrollHint = true, onDecided }: Props) {
-  const [s, dispatch] = useReducer(caseReducer, undefined, () => initialCaseState(Date.now(), caseData.documents[0]?.docId ?? "calendar"));
+export function CaseScreen({ caseData, day, indexInDay, casesInDay, order, trust, rules, consultantLine, scrollHint = true, dialogueSkipped = false, onDecided }: Props) {
+  const [s, dispatch] = useReducer(caseReducer, undefined, () =>
+    initialCaseState(Date.now(), caseData.documents[0]?.docId ?? "calendar", dialogueSkipped),
+  );
   const rootRef = useRef<HTMLDivElement | null>(null);
 
   const now = () => Date.now();
@@ -58,7 +69,11 @@ export function CaseScreen({ caseData, day, indexInDay, casesInDay, order, trust
       <header className="flex items-center gap-2 rounded-lg bg-[var(--desk-wall)] px-3 py-1 text-[var(--desk-ink)]">
         <div className="min-w-0 flex-1">
           <p className="font-pixel text-sm font-bold text-[var(--desk-slate)]">{heading}</p>
-          <p className="font-pixel truncate text-base">{consultantLine ?? `「${caseData.title}について相談したいんですが…」`}</p>
+          {caseData.isPractice ? (
+            <p className="font-pixel truncate text-base font-bold text-[var(--desk-navy)]">{practiceStep(s).text}</p>
+          ) : (
+            <p className="font-pixel truncate text-base">{consultantLine ?? `「${caseData.title}について相談したいんですが…」`}</p>
+          )}
         </div>
         <button
           type="button"

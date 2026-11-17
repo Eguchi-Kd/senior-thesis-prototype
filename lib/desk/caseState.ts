@@ -44,7 +44,7 @@ export type CaseAction =
   | { type: "pickConfidence"; confidence: Confidence }
   | { type: "skipDialogue" };
 
-export function initialCaseState(now: number, firstDoc: DocId = "calendar"): CaseState {
+export function initialCaseState(now: number, firstDoc: DocId = "calendar", dialogueSkipped = false): CaseState {
   return {
     openedAt: now,
     activeDoc: firstDoc,
@@ -61,7 +61,7 @@ export function initialCaseState(now: number, firstDoc: DocId = "calendar"): Cas
     stampOpen: false,
     decision: null,
     confidence: null,
-    dialogueSkipped: false,
+    dialogueSkipped,
   };
 }
 
