@@ -177,37 +177,39 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
   );
 
   // ---- 1件の流れ ----
+  const [arrived, setArrived] = useState(false);
   const call = () => {
     if (stage !== "calling") return;
     playSound("speaker");
     setStage("entering");
+    setArrived(true);
   };
 
-  // 入ってくる → 一言 → 書類がカウンターに置かれる → 作業開始
+  // 入ってくる → 一言 → 書類がカウンターに置かれる。1枚目が置かれた時点で作業開始（案件の開始時刻）。
+  // stage の変化でタイマーが消えないよう、呼んだかどうか（arrived）だけを見る
   useEffect(() => {
-    if (stage !== "entering") return;
+    if (!arrived) return;
     const t1 = window.setTimeout(() => {
       playSound("shutter");
       setPresent(true);
       setBubble(persona.intro);
     }, 350);
-    const placed = COUNTER_ORDER.filter((k) => k !== "rulebook" && (k === "phone" || k === "slip" || caseData.documents.some((d) => d.docId === k)));
+    const placed: DocKey[] = [
+      ...COUNTER_ORDER.filter((k) => k !== "rulebook" && (k === "phone" || k === "slip" || caseData.documents.some((d) => d.docId === k))),
+      "rulebook",
+    ];
     const timers = placed.map((k, i) =>
       window.setTimeout(() => {
         moveDoc(k, { place: "counter" });
-        if (i === 0) playSound("slide");
+        if (i === 0) {
+          playSound("slide");
+          dispatch({ type: "begin", now: Date.now() });
+          setStage("working");
+        }
       }, 1200 + i * 140),
     );
-    const t2 = window.setTimeout(
-      () => {
-        moveDoc("rulebook", { place: "counter" });
-        dispatch({ type: "begin", now: now() });
-        setStage("working");
-      },
-      1200 + placed.length * 140 + 100,
-    );
-    return () => [t1, t2, ...timers].forEach((t) => window.clearTimeout(t));
-  }, [stage, persona.intro, caseData.documents, moveDoc]);
+    return () => [t1, ...timers].forEach((t) => window.clearTimeout(t));
+  }, [arrived, persona.intro, caseData.documents, moveDoc]);
 
   // 相談票を窓口へ返した → 判定確定
   const finalize = useCallback(() => {
@@ -273,6 +275,29 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
     const dr: Drag = { key, pointerId: e.pointerId, offX, offY, startX: p.x, startY: p.y, px: p.x, py: p.y, moved: false, fromCounter };
     dragRef.current = dr;
     setDrag(dr);
+    // 指を離す操作を取りこぼさないよう、つかんだ瞬間にリスナーを付ける（描画を待たない）
+    const onMove = (ev: PointerEvent) => {
+      const cur = dragRef.current;
+      if (!cur || ev.pointerId !== cur.pointerId) return;
+      const q = toStage(ev.clientX, ev.clientY);
+      const moved = cur.moved || Math.hypot(q.x - cur.startX, q.y - cur.startY) > MOVE_THRESHOLD;
+      const upd = { ...cur, px: q.x, py: q.y, moved };
+      dragRef.current = upd;
+      setDrag(upd);
+    };
+    const onUp = (ev: PointerEvent) => {
+      const cur = dragRef.current;
+      if (!cur || ev.pointerId !== cur.pointerId) return;
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      dragRef.current = null;
+      setDrag(null);
+      endDragRef.current(cur);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
   };
 
   const endDrag = useCallback(
@@ -328,35 +353,11 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
     [size, stage, barOpen, s.decision, s.confidence, bringToDesk, moveDoc, finalize, say],
   );
 
+  // 指を離したときの処理は、最新の状態を見る関数を ref 経由で呼ぶ
+  const endDragRef = useRef(endDrag);
   useEffect(() => {
-    if (!drag) return;
-    const onMove = (e: PointerEvent) => {
-      const cur = dragRef.current;
-      if (!cur || e.pointerId !== cur.pointerId) return;
-      const p = toStage(e.clientX, e.clientY);
-      const moved = cur.moved || Math.hypot(p.x - cur.startX, p.y - cur.startY) > MOVE_THRESHOLD;
-      const upd = { ...cur, px: p.x, py: p.y, moved };
-      dragRef.current = upd;
-      setDrag(upd);
-    };
-    const onUp = (e: PointerEvent) => {
-      const cur = dragRef.current;
-      if (!cur || e.pointerId !== cur.pointerId) return;
-      dragRef.current = null;
-      setDrag(null);
-      endDrag(cur);
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", onUp);
-    return () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onUp);
-    };
-    // drag の有無だけで張り替える（位置の更新は ref で読む）
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [drag !== null, endDrag]);
+    endDragRef.current = endDrag;
+  }, [endDrag]);
 
   // ---- 照合・スタンプ・ヒント ----
   const onTapField = (ref: FieldRef) => {
@@ -691,12 +692,16 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
 
         {/* スタンプバー：右端のタブで出し入れ */}
         {size.w > 0 && (
-          <motion.div
+          // 動きは CSS の transition（JS のアニメーションが止まっても最終位置は必ず正しくなる）
+          <div
             className="stamp-bar absolute top-0 z-[150] flex"
-            style={{ left: dl, width: dw, height: STAMP_BAR_H }}
-            initial={false}
-            animate={{ x: barOpen ? 0 : dw - STAMP_TAB_W }}
-            transition={{ type: "spring", stiffness: 420, damping: 34 }}
+            style={{
+              left: dl,
+              width: dw,
+              height: STAMP_BAR_H,
+              transform: `translateX(${barOpen ? 0 : dw - STAMP_TAB_W}px)`,
+              transition: "transform 260ms cubic-bezier(0.25, 1.3, 0.5, 1)",
+            }}
           >
             <button
               type="button"
@@ -710,26 +715,31 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
             </button>
             <div className="relative flex-1">
               {(["report", "ignore"] as Decision[]).map((d) => (
-                <motion.button
+                <button
                   key={d}
                   type="button"
                   onClick={() => pressStamp(d)}
-                  animate={{ y: pressing === d ? 18 : 0 }}
-                  transition={{ type: "spring", stiffness: 900, damping: 18 }}
-                  className="absolute top-1.5 flex h-[76px] w-28 -translate-x-1/2 flex-col items-center justify-end rounded-sm border-2 border-[var(--desk-ink)] pb-1"
+                  className="absolute top-0.5 flex h-[88px] w-32 flex-col items-center justify-end"
                   style={{
                     left: `${d === "report" ? 30 : 70}%`,
-                    background: d === "report" ? "var(--desk-red)" : "var(--desk-blue)",
+                    // 押すとヘッドが下りて、すぐ戻る
+                    transform: `translateX(-50%) translateY(${pressing === d ? 18 : 0}px)`,
+                    transition: "transform 110ms cubic-bezier(0.3, 1.6, 0.5, 1)",
                   }}
                   aria-label={d === "report" ? "詐欺の疑いのスタンプを押す" : "問題なしのスタンプを押す"}
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element -- ピクセル絵のスタンプ */}
-                  <img src={asset(`/desk/props/stamp_${d === "report" ? "red" : "blue"}.png`)} alt="" width={40} height={40} className="pixelated absolute -top-1" />
-                  <span className="font-pixel text-[15px] font-bold text-white">{d === "report" ? "詐欺の疑い" : "問題なし"}</span>
-                </motion.button>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- ピクセル絵のスタンプヘッド（PixelLab） */}
+                  <img src={asset(`/desk/props/stamphead_${d === "report" ? "red" : "blue"}.png`)} alt="" width={112} height={112} className="pixelated -mb-9 -mt-6 max-w-none" />
+                  <span
+                    className="font-pixel rounded-sm border-2 border-[var(--desk-ink)] px-2 text-[14px] font-bold text-white"
+                    style={{ background: d === "report" ? "var(--desk-red)" : "var(--desk-blue)" }}
+                  >
+                    {d === "report" ? "詐欺の疑い" : "問題なし"}
+                  </span>
+                </button>
               ))}
             </div>
-          </motion.div>
+          </div>
         )}
 
         {s.inspecting && <InspectOverlay stageRef={stageRef} keys={selectedKeys} onMark={onMark} onClear={() => dispatch({ type: "clearSelection" })} />}

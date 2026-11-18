@@ -16,11 +16,11 @@ export function DebugLogPanel({ session, phase }: Props) {
   const [open, setOpen] = useState(false);
   const last = session.cases[session.cases.length - 1];
   return (
-    <div className="pointer-events-auto fixed right-1 top-1 z-[60] text-[12px] leading-tight text-white">
+    <div className="pointer-events-auto fixed left-1/2 top-0 z-[300] -translate-x-1/2 text-[12px] leading-tight text-white">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="rounded bg-black/70 px-2 py-1 font-mono"
+        className="rounded-b bg-black/70 px-2 py-0.5 font-mono"
         aria-expanded={open}
       >
         debug {phase} / 信頼度 {session.trust} / {session.cases.length}件

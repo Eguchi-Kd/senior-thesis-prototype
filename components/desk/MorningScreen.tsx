@@ -1,6 +1,6 @@
 "use client";
 
-import { ScrollPanel } from "@/components/ui/ScrollHint";
+import { motion } from "framer-motion";
 import type { DayPlan } from "@/lib/desk/days";
 import { MORNING, SPEAKER_NAME } from "@/lib/desk/story";
 import { Portrait } from "./Portrait";
@@ -12,53 +12,66 @@ interface Props {
   onOpen: () => void;
 }
 
-// 朝の掲示：その日のルール一覧（新しいものに NEW）と主任の一言
+// 朝：「窓口だより」という新聞風の紙が机に落ちてくる。見出しは日付と今日の確認ルール（NEW を強調）、主任の一言
 export function MorningScreen({ plan, trust, onOpen }: Props) {
   const lines = MORNING[plan.day] ?? [];
+  const newRule = plan.rules.find((r) => r.isNew);
+  const oldRules = plan.rules.filter((r) => !r.isNew);
   return (
-    <main className="grid h-dvh grid-cols-[3fr_2fr] gap-2 p-2">
-      <ScrollPanel hint={false} className="rounded-lg border-4 border-[var(--desk-paper-shade)] bg-[var(--desk-paper)] p-3 text-[var(--desk-ink)]">
-        <p className="font-pixel text-sm font-bold text-[var(--desk-slate)]">朝の掲示</p>
-        <h2 className="font-pixel text-2xl font-bold">{plan.day}日目の確認ルール</h2>
-        <ol className="mt-2 flex flex-col gap-1.5">
-          {plan.rules.map((r, i) => (
-            <li key={r.id} className={`flex gap-2 rounded-md p-2 ${r.isNew ? "bg-[#fff6cc]" : "bg-white/70"}`}>
-              <span className="font-pixel text-lg font-bold text-[var(--desk-navy)]">{i + 1}</span>
-              <p className="text-base leading-relaxed">
-                {r.isNew && <span className="font-pixel mr-1 rounded bg-[var(--desk-red)] px-1 text-[13px] font-bold text-white">NEW</span>}
-                {r.text}
-              </p>
-            </li>
-          ))}
-        </ol>
-        <p className="font-pixel mt-2 text-sm text-[var(--desk-slate)]">
-          今日の案件：{plan.practiceFirst ? "練習1件＋" : ""}
-          {plan.caseIds.length}件　／　信頼度 {trust}
+    <main className="desk-surface flex h-dvh items-center justify-center gap-3 overflow-hidden p-2">
+      <motion.article
+        initial={{ y: -420, rotate: -9, opacity: 0.6 }}
+        animate={{ y: 0, rotate: -1.5, opacity: 1 }}
+        transition={{ type: "spring", stiffness: 140, damping: 16 }}
+        className="desk-paper flex max-h-full w-[min(62%,560px)] flex-col overflow-y-auto bg-[#ece6d2] p-3 text-[var(--desk-ink)]"
+      >
+        <header className="border-b-4 border-double border-[var(--desk-ink)] pb-1 text-center">
+          <p className="font-pixel text-[12px] tracking-[0.4em] text-[var(--desk-slate)]">スマホ相談窓口　職員向け</p>
+          <h1 className="font-pixel text-3xl font-bold tracking-widest">窓口だより</h1>
+          <p className="font-pixel text-[13px]">研修 {plan.day} 日目　／　今日の案件 {plan.practiceFirst ? "練習1件＋" : ""}{plan.caseIds.length}件</p>
+        </header>
+        {newRule && (
+          <section className="mt-2">
+            <p className="font-pixel inline-block bg-[var(--desk-red)] px-1.5 text-[13px] font-bold text-white">本日から追加</p>
+            <h2 className="font-pixel mt-1 text-xl font-bold leading-snug">{newRule.text}</h2>
+          </section>
+        )}
+        {oldRules.length > 0 && (
+          <section className="mt-2 border-t border-[var(--desk-ash)] pt-1">
+            <p className="font-pixel text-[13px] font-bold text-[var(--desk-slate)]">引き続き守ること</p>
+            <ul className="mt-0.5 list-disc pl-5 text-[15px] leading-snug">
+              {oldRules.map((r) => (
+                <li key={r.id}>{r.text}</li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {lines.length > 0 && (
+          <section className="mt-2 flex gap-2 border-t border-[var(--desk-ash)] pt-1.5">
+            <Portrait id={lines[0].speaker} fallback={SPEAKER_NAME[lines[0].speaker][0]} size={48} />
+            <p className="text-[15px] leading-snug">
+              <span className="font-pixel text-[13px] font-bold text-[var(--desk-slate)]">{SPEAKER_NAME[lines[0].speaker]}より　</span>
+              {lines[0].text}
+            </p>
+          </section>
+        )}
+      </motion.article>
+      <aside className="flex w-[min(30%,240px)] flex-col items-stretch gap-2">
+        <p className="font-pixel text-center text-base text-[var(--desk-paper-shade)]">
+          信頼度 <span className="text-2xl font-bold text-[var(--desk-paper)]">{trust}</span>
         </p>
-      </ScrollPanel>
-      <section className="flex min-h-0 flex-col justify-between gap-2">
-        <div className="rounded-lg bg-[var(--desk-wall)] p-2.5 text-[var(--desk-ink)]">
-          {lines.map((l, i) => (
-            <div key={i} className="flex gap-2">
-              <Portrait id={l.speaker} fallback={SPEAKER_NAME[l.speaker][0]} size={48} />
-              <div>
-                <p className="font-pixel text-[13px] font-bold text-[var(--desk-navy)]">{SPEAKER_NAME[l.speaker]}</p>
-                <p className="font-pixel text-base leading-relaxed">{l.text}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-        <div className="flex justify-end">
-          <SoundToggle />
-        </div>
-        <button
+        <SoundToggle />
+        <motion.button
           type="button"
           onClick={onOpen}
-          className="font-pixel min-h-12 w-full rounded-md bg-[var(--desk-navy)] text-lg font-bold text-white"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.6 }}
+          className="font-pixel speaker-ready min-h-12 rounded-sm border-4 border-[var(--desk-ink)] bg-[var(--desk-yellow)] text-lg font-bold text-[var(--desk-ink)]"
         >
           窓口を開ける →
-        </button>
-      </section>
+        </motion.button>
+      </aside>
     </main>
   );
 }

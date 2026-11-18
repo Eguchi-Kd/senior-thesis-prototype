@@ -45,34 +45,33 @@ export function Dialogue({ lines, onDone, doneLabel = "はじめる" }: Props) {
     }
   };
 
+  // 黒地に白い文字（原作の控えめな語り口）。下に話し手の顔と名前、右下に進むボタン
   return (
-    <div className="flex h-full flex-col justify-end">
-      <div className="rounded-lg border-4 border-[var(--desk-paper-shade)] bg-[var(--desk-paper)] p-3 text-[var(--desk-ink)]">
-        <div className="flex gap-3">
-          <Portrait id={line.speaker} fallback={SPEAKER_NAME[line.speaker][0]} />
-          <div className="min-w-0 flex-1">
-            <p className="font-pixel text-sm font-bold text-[var(--desk-navy)]">{SPEAKER_NAME[line.speaker]}</p>
-            <p className="font-pixel min-h-[3.2em] text-lg leading-relaxed" aria-live="polite">
-              {line.text.slice(0, shown)}
-              {!finished && <span className="animate-pulse">▌</span>}
-            </p>
-          </div>
+    <div className="night-screen flex h-full flex-col justify-end rounded-sm p-3">
+      <div className="flex gap-3">
+        <Portrait id={line.speaker} fallback={SPEAKER_NAME[line.speaker][0]} size={72} />
+        <div className="min-w-0 flex-1">
+          <p className="font-pixel text-sm font-bold tracking-widest text-[var(--desk-ash)]">{SPEAKER_NAME[line.speaker]}</p>
+          <p className="font-pixel min-h-[3.2em] text-lg leading-relaxed" aria-live="polite">
+            {line.text.slice(0, shown)}
+            {!finished && <span className="animate-pulse">▌</span>}
+          </p>
         </div>
-        <div className="mt-2 flex items-center justify-between">
-          <button type="button" onClick={() => onDone(true)} className="font-pixel min-h-11 px-3 text-base text-[var(--desk-slate)]">
-            スキップ ≫
-          </button>
-          <span className="font-pixel text-sm text-[var(--desk-slate)]">
-            {index + 1} / {lines.length}
-          </span>
-          <button
-            type="button"
-            onClick={advance}
-            className="font-pixel min-h-11 rounded-md bg-[var(--desk-navy)] px-4 text-base font-bold text-white"
-          >
-            {!finished ? "▼" : last ? `${doneLabel} →` : "次へ ▶"}
-          </button>
-        </div>
+      </div>
+      <div className="mt-2 flex items-center justify-between border-t border-[var(--desk-shadow)] pt-1">
+        <button type="button" onClick={() => onDone(true)} className="font-pixel min-h-11 px-3 text-base text-[var(--desk-ash)]">
+          スキップ ≫
+        </button>
+        <span className="font-pixel text-sm text-[var(--desk-slate)]">
+          {index + 1} / {lines.length}
+        </span>
+        <button
+          type="button"
+          onClick={advance}
+          className="font-pixel min-h-11 rounded-sm border-2 border-[var(--desk-paper)] px-4 text-base font-bold text-[var(--desk-paper)]"
+        >
+          {!finished ? "▼" : last ? `${doneLabel} →` : "次へ ▶"}
+        </button>
       </div>
     </div>
   );

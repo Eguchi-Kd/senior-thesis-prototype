@@ -24,7 +24,7 @@ export function FinalResult({ logs, trust, cards, session, debug, onRestart }: P
   const totalMinutes = session.endedAt ? Math.round((session.endedAt - session.startedAt) / 6000) / 10 : null;
 
   return (
-    <main className="grid h-dvh grid-cols-[2fr_3fr] gap-2 p-2">
+    <main className="desk-surface grid h-dvh grid-cols-[2fr_3fr] gap-2 p-2">
       <section className="flex min-h-0 flex-col gap-2">
         <div className="rounded-lg border-4 border-[var(--desk-paper-shade)] bg-[var(--desk-paper)] p-3 text-[var(--desk-ink)]">
           <h2 className="font-pixel text-2xl font-bold">最終結果</h2>

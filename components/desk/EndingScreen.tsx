@@ -16,7 +16,7 @@ export function EndingScreen({ trust, onDone }: Props) {
   const ending = ENDINGS[decideEnding(trust)];
   useEffect(() => playSound("ending"), []);
   return (
-    <main className="flex h-dvh flex-col p-3">
+    <main className="night-screen flex h-dvh flex-col p-3">
       <div className="mb-2 text-center">
         <p className="font-pixel text-sm text-[var(--desk-ash)]">3日間の研修を終えて</p>
         <h2 className="font-pixel text-3xl font-bold">{ending.title}</h2>

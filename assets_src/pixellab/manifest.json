@@ -3,15 +3,19 @@
   "palette": "palette.json",
   "generated_on": "2026-11-18",
   "plan": "Pixel Apprentice（Tier 1）",
-  "total_generations": 129,
+  "total_generations": 154,
   "not_generated": [
-    {
-      "what": "効果音6種・BGM",
-      "reason": "create_sound_effect は Tier 2 以上が必要で、現在の Tier 1 では生成できない（クレジット残高 $0）"
-    },
     {
       "what": "UI枠の9スライス",
       "reason": "文字や枠の正確さが必要なため CSS で描く方が安定。生成を見送った"
+    },
+    {
+      "what": "効果音・BGM",
+      "reason": "ユーザーがフリー音源から選定する（docs/照合型ゲーム_効果音リスト.md）"
+    },
+    {
+      "what": "机・カウンターの天板",
+      "reason": "CSS の模様で十分に表現でき、生成回数を節約するため"
     }
   ],
   "assets": [
@@ -302,6 +306,57 @@
       "palette": "palette.json の20色（Desk Office 20）",
       "generations": 5,
       "note": "style_image はキャンバスより大きいため不使用。palette で統一"
+    },
+    {
+      "path": "public/desk/bg/lobby.png",
+      "tool": "create_image_pro_flash",
+      "size": "256x48",
+      "job_id": "42fde1d9-a6ba-4799-9eee-bba45c70b985",
+      "image_id": "f6254c0a-640f-535c-8204-c2b74d4bf04f",
+      "prompt": "pixel art wide strip, top-down view of a public office waiting lobby floor with a long queue of small people silhouettes waiting in line, rope barriers, gray tiled floor, muted low-saturation colors, no text",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 9,
+      "no_background": false,
+      "generated_on": "2026-11-18",
+      "role": "上の帯（待合の列）"
+    },
+    {
+      "path": "public/desk/bg/booth.png",
+      "tool": "create_image_pro_flash",
+      "size": "128x128",
+      "job_id": "33cd5771-abf8-4d32-8974-a4da154a5711",
+      "image_id": "8bc0ea6c-1a53-5b59-8081-381f6abe7c91",
+      "prompt": "pixel art background seen from inside a service counter booth looking out through a glass window: a plain dim waiting room wall behind the glass, a small wall clock without numbers, soft shadows, empty space in the center for a person, muted low-saturation colors, no text, no people",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 6,
+      "style_image": "16d3c6e4-2c62-50f7-a924-319dede2e458",
+      "no_background": false,
+      "generated_on": "2026-11-18",
+      "role": "窓口のガラス越しの背景"
+    },
+    {
+      "path": "public/desk/props/stamphead_red.png",
+      "tool": "create_image_pro_flash",
+      "size": "64x64",
+      "job_id": "41e20c04-787a-4726-802f-330334fcfb32",
+      "image_id": "b0aaa8f0-afc0-5007-91e5-5c62c7a2fd19",
+      "prompt": "pixel art single object, a large heavy rubber stamp mechanism seen from the front, a dark metal cylinder handle knob on top and a wide red rubber block below, chunky industrial look, dark outline, no text, transparent background",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 5,
+      "generated_on": "2026-11-18",
+      "role": "スタンプバーの「詐欺の疑い」ヘッド"
+    },
+    {
+      "path": "public/desk/props/stamphead_blue.png",
+      "tool": "create_image_pro_flash",
+      "size": "64x64",
+      "job_id": "108c4129-8528-4934-9a7e-69be26622d03",
+      "image_id": "12ed4db7-190f-5c49-845d-c6533e8df931",
+      "prompt": "pixel art single object, a large heavy rubber stamp mechanism seen from the front, a dark metal cylinder handle knob on top and a wide blue rubber block below, chunky industrial look, dark outline, no text, transparent background",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 5,
+      "generated_on": "2026-11-18",
+      "role": "スタンプバーの「問題なし」ヘッド"
     }
   ]
 }
