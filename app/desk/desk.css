@@ -124,3 +124,40 @@
   background: #0d0c10;
   color: var(--desk-paper);
 }
+
+/* 照合の点線：点ごとに遅らせて出し、両端から中央へ伸ばす（参考動画どおり） */
+.inspect-dot {
+  opacity: 0;
+  animation: inspect-dot-in 1ms steps(1, end) forwards;
+}
+@keyframes inspect-dot-in {
+  to {
+    opacity: 1;
+  }
+}
+
+/* 照合の札：線がつながった後に、点滅しながら現れる（約0.1秒ごとに表示・非表示×3 → 表示のまま） */
+.inspect-bubble {
+  animation: inspect-blink 600ms steps(1, end) both;
+}
+@keyframes inspect-blink {
+  0% {
+    opacity: 0;
+  }
+  16.6% {
+    opacity: 1;
+  }
+  33.3% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+  66.6% {
+    opacity: 0;
+  }
+  83.3%,
+  100% {
+    opacity: 1;
+  }
+}

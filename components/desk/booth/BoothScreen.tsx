@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import type { Case, CaseLog, Confidence, Decision, FieldRef, Mark } from "@/lib/desk/types";
 import type { DayPlan } from "@/lib/desk/days";
 import { caseReducer, finishCase, initialCaseState, visibleComparisons, type CaseState } from "@/lib/desk/caseState";
-import { refKey, refLabel } from "@/lib/desk/fieldRef";
+import { refKey } from "@/lib/desk/fieldRef";
 import { getPersona, reactionFor } from "@/lib/desk/personas";
 import { SCORE_HINT } from "@/lib/desk/scoring";
 import { playSound } from "@/lib/desk/sfx";
@@ -14,6 +14,7 @@ import { Portrait } from "../Portrait";
 import { Paper, type PaperVariant } from "./Paper";
 import { EvidenceBody, HintBody, Ink, PhoneBody, ReviewBody, RulebookBody, SlipBody } from "./docs";
 import { InspectOverlay } from "./InspectOverlay";
+import { MemoPanel } from "./MemoPanel";
 import { impulseFrom, isResting, materialOf, releaseVelocity, step, tiltFor, type Sample } from "@/lib/desk/physics";
 import {
   COUNTER_ORDER,
@@ -709,30 +710,6 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
               {caseData.isPractice && stage === "working" ? practiceStep(s, anyOnDesk) : "照合中：2つの項目をタップして結ぶ"}
             </p>
           ) : null}
-          {/* 照合メモ（記録した照合の履歴）。書類に重ならないよう上の帯に並べる */}
-          {stage === "working" && history.length > 0 && (
-            <ul className="flex min-w-0 shrink-[2] gap-1 overflow-x-auto" aria-label="照合メモ">
-              {history.map(({ index, comparison }) => (
-                <li
-                  key={index}
-                  className={`font-pixel flex shrink-0 items-center gap-1 rounded-sm px-1.5 text-[12px] text-white ${comparison.mark === "match" ? "bg-[var(--desk-green)]" : "bg-[var(--desk-red)]"}`}
-                >
-                  {comparison.mark === "match" ? "一致" : "不一致"}
-                  <span className="max-w-28 truncate">
-                    {refLabel(caseData, comparison.a)}⇄{refLabel(caseData, comparison.b)}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => dispatch({ type: "removeComparison", index })}
-                    aria-label="この照合を消す"
-                    className="-my-3 min-w-11 px-2 py-3 font-bold"
-                  >
-                    ×
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
         </div>
         {/* 照合（検査モード）のボタン：書類に重ならないよう上の帯に置く */}
         <button
@@ -941,6 +918,23 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
               ))}
             </div>
           </div>
+        )}
+
+        {/* 照合メモ：机の右端（スタンプのタブの下）。最小化＝タブ、最大化＝縦長の紙 */}
+        {size.w > 0 && stage === "working" && (
+          <MemoPanel
+            caseData={caseData}
+            history={history}
+            open={s.memoOpen}
+            top={STAMP_BAR_H + 8}
+            width={Math.round(dw * 0.45)}
+            onToggle={() => {
+              if (debounced("memo")) return;
+              playSound("paper");
+              dispatch({ type: "toggleMemo", now: now() });
+            }}
+            onRemove={(index) => dispatch({ type: "removeComparison", index })}
+          />
         )}
 
         {/* つかんでいるスタンプ：指に少し遅れて付いてくる（重い）。離すと下りて「ドン」 */}

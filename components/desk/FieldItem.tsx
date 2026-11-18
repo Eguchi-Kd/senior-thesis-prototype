@@ -29,7 +29,7 @@ export function FieldItem({ fieldRef, text, label, order, onTap, muted = false, 
       {label && <span className="mr-1.5 text-[13px] font-bold text-[var(--desk-slate)]">{label}</span>}
       <span className="evidence">{text}</span>
       {selected && (
-        <span className="font-pixel absolute -top-2 -right-1 rounded-sm bg-[var(--desk-red)] px-1.5 text-[13px] font-bold text-white">
+        <span className="font-pixel absolute -top-2 -right-1 rounded-sm bg-[var(--desk-ink)] px-1.5 text-[13px] font-bold text-white">
           {ORDER_LABEL[order]}
         </span>
       )}
@@ -50,8 +50,8 @@ export function FieldItem({ fieldRef, text, label, order, onTap, muted = false, 
       onClick={() => onTap(fieldRef)}
       className={`${base} min-h-11 outline-2 -outline-offset-2 transition-colors ${
         selected
-          ? "bg-[#ffd9d4] text-[var(--desk-ink)] outline outline-[var(--desk-red)]"
-          : `outline-dashed outline-[var(--desk-red)]/50 hover:bg-[#ffece9] ${muted ? "text-[var(--desk-slate)]" : "text-[var(--desk-ink)]"}`
+          ? "bg-white text-[var(--desk-ink)] outline outline-[var(--desk-ink)]"
+          : `outline-dashed outline-[var(--desk-ink)]/30 hover:bg-white/70 ${muted ? "text-[var(--desk-slate)]" : "text-[var(--desk-ink)]"}`
       }`}
     >
       {body}
