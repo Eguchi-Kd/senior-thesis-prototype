@@ -15,6 +15,8 @@ interface Props {
   size?: number;
   /** 画像が表示できたときに一度呼ぶ（ログの portraitShown 用） */
   onShown?: () => void;
+  /** 枠・背景なしで透過画像だけを描く（窓口のガラス越しの相談者） */
+  bare?: boolean;
 }
 
 /** 試す画像の順番：表情差分 → 通常 → 代替表示 */
@@ -24,13 +26,33 @@ function candidates(id: string, expression: Expression): string[] {
 }
 
 // 人物の顔。96×96 の原寸を整数倍で拡大したピクセル絵。読み込めなければ枠と1文字で代替する
-export function Portrait({ id, expression = "neutral", fallback, size = 64, onShown }: Props) {
+export function Portrait({ id, expression = "neutral", fallback, size = 64, onShown, bare = false }: Props) {
   const list = candidates(id, expression);
   const key = `${id}:${expression}`;
   const [state, setState] = useState({ key, index: 0 });
   // id・表情が変わったら最初の候補から試し直す
   const index = state.key === key ? state.index : 0;
   const src = list[index];
+
+  if (bare) {
+    if (src === undefined) return null;
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- 静的書き出し＋ピクセル絵なので next/image の最適化は使わない
+      <img
+        key={src}
+        src={src}
+        alt=""
+        aria-hidden
+        width={size}
+        height={size}
+        style={{ width: size, height: size, maxWidth: "none" }}
+        className="pixelated select-none"
+        draggable={false}
+        onLoad={onShown}
+        onError={() => setState({ key, index: index + 1 })}
+      />
+    );
+  }
 
   return (
     <div

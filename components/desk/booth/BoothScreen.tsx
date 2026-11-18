@@ -10,9 +10,10 @@ import { getPersona, reactionFor } from "@/lib/desk/personas";
 import { SCORE_HINT } from "@/lib/desk/scoring";
 import { playSound } from "@/lib/desk/sfx";
 import { asset } from "@/lib/basePath";
-import { Portrait } from "../Portrait";
 import { Paper, type PaperVariant } from "./Paper";
-import { EvidenceBody, HintBody, Ink, PhoneBody, ReviewBody, RulebookBody, SlipBody } from "./docs";
+import { BulletinBody, EvidenceBody, HintBody, Ink, PhoneBody, ReviewBody, RulebookBody, SlipBody } from "./docs";
+import { Entrant, REVEAL_MS, SpeechStack, typingMs, WALK_MS, type EntrantPhase } from "./Entrant";
+import { MORNING } from "@/lib/desk/story";
 import { InspectOverlay } from "./InspectOverlay";
 import { MemoPanel } from "./MemoPanel";
 import { impulseFrom, isResting, materialOf, releaseVelocity, step, tiltFor, type Sample } from "@/lib/desk/physics";
@@ -86,7 +87,7 @@ interface Drag {
   samples: Sample[];
 }
 
-const ALL_KEYS: DocKey[] = ["calendar", "receipt", "poster", "phone", "slip", "rulebook", "hint", "review"];
+const ALL_KEYS: DocKey[] = ["calendar", "receipt", "poster", "phone", "slip", "rulebook", "bulletin", "hint", "review"];
 const emptyDocs = (): Docs => Object.fromEntries(ALL_KEYS.map((k) => [k, { place: "none", x: 0, y: 0, z: 0, rot: 0 }])) as Docs;
 const MOVE_THRESHOLD = 6;
 
@@ -97,6 +98,7 @@ const VARIANT: Record<DocKey, PaperVariant> = {
   phone: "phone",
   slip: "slip",
   rulebook: "rulebook",
+  bulletin: "paper",
   hint: "sticky",
   review: "review",
 };
@@ -109,6 +111,7 @@ const MATERIAL_KIND: Record<DocKey, string> = {
   phone: "phone",
   slip: "slip",
   rulebook: "rulebook",
+  bulletin: "paper",
   hint: "sticky",
   review: "paper",
 };
@@ -143,9 +146,11 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
   const [log, setLog] = useState<CaseLog | null>(resumeLog);
   const [newCard, setNewCard] = useState(false);
   const [citation, setCitation] = useState(false);
-  const [present, setPresent] = useState(false);
+  const [entrant, setEntrant] = useState<EntrantPhase>("hidden");
   const [portraitShown, setPortraitShown] = useState(false);
-  const [bubble, setBubble] = useState<string>(resumeLog ? "" : (idleLine ?? ""));
+  // 吹き出し（積み重なる。最大3つ表示）
+  const [lines, setLines] = useState<string[]>(resumeLog || !idleLine ? [] : [idleLine]);
+  const say2 = useCallback((text: string) => setLines((l) => [...l, text]), []);
   const reviewShownAt = useRef<number | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const zTop = useRef(10);
@@ -210,31 +215,38 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
     setArrived(true);
   };
 
-  // 入ってくる → 一言 → 書類がカウンターに置かれる。1枚目が置かれた時点で作業開始（案件の開始時刻）。
+  // 呼ぶ → 黒いシルエットが歩いてくる（約0.8秒）→ 色が付く（約0.2秒）→ 一言（吹き出しに打たれる）→
+  // 書類がカウンターに置かれる。1枚目が置かれた時点で作業開始（案件の開始時刻）。
   // stage の変化でタイマーが消えないよう、呼んだかどうか（arrived）だけを見る
   useEffect(() => {
     if (!arrived) return;
-    const t1 = window.setTimeout(() => {
-      playSound("shutter");
-      setPresent(true);
-      setBubble(persona.intro);
-    }, 350);
+    const timers: number[] = [];
+    const at = (ms: number, f: () => void) => timers.push(window.setTimeout(f, ms));
+    playSound("shutter");
+    setEntrant("walkIn");
+    at(WALK_MS, () => setEntrant("reveal"));
+    at(WALK_MS + REVEAL_MS, () => {
+      setEntrant("idle");
+      say2(persona.intro);
+    });
+    const docsAt = WALK_MS + REVEAL_MS + typingMs(persona.intro) + 250;
     const placed: DocKey[] = [
       ...COUNTER_ORDER.filter((k) => k !== "rulebook" && (k === "phone" || k === "slip" || caseData.documents.some((d) => d.docId === k))),
       "rulebook",
+      "bulletin",
     ];
-    const timers = placed.map((k, i) =>
-      window.setTimeout(() => {
+    placed.forEach((k, i) =>
+      at(docsAt + i * 140, () => {
         moveDoc(k, { place: "counter" });
         if (i === 0) {
           playSound("slide");
           dispatch({ type: "begin", now: Date.now() });
           setStage("working");
         }
-      }, 1200 + i * 140),
+      }),
     );
-    return () => [t1, ...timers].forEach((t) => window.clearTimeout(t));
-  }, [arrived, persona.intro, caseData.documents, moveDoc]);
+    return () => timers.forEach((t) => window.clearTimeout(t));
+  }, [arrived, persona.intro, caseData.documents, moveDoc, say2]);
 
   // 相談票を窓口へ返す：判定はこの時点で確定（rtMs の終点）。相談票が縮んでカウンターへ移り、
   // 相談者の手元へ上がって消える演出（約0.7秒）の後に、反応・解説へ進む
@@ -260,7 +272,7 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
   // 返した後：反応 → （不正解なら）指導票の印字 → 解説メモ → 相談者が去る
   useEffect(() => {
     if (stage !== "returned" || !log) return;
-    setBubble(reactionFor(caseData.scenarioId, log.outcome));
+    say2(reactionFor(caseData.scenarioId, log.outcome));
     if (!caseData.isPractice) playSound(log.correct ? "correct" : "wrong");
     const timers = [
       window.setTimeout(() => {
@@ -275,12 +287,16 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
         playSound("slide");
         if (log.correct && newCard) window.setTimeout(() => playSound("card"), 500);
       }, 1000),
+      // 反応を読み終えるころに、黒くなって右へ歩いて去る
       window.setTimeout(() => {
         playSound("shutter");
-        setPresent(false);
-        setBubble("");
+        setEntrant("walkOut");
+      }, 1000 + typingMs(reactionFor(caseData.scenarioId, log.outcome)) + 1200),
+      window.setTimeout(() => {
+        setEntrant("hidden");
+        setLines([]);
         setStage("done");
-      }, 3400),
+      }, 1000 + typingMs(reactionFor(caseData.scenarioId, log.outcome)) + 1200 + 950),
     ];
     return () => timers.forEach((t) => window.clearTimeout(t));
     // size は位置計算にだけ使う（変化で演出をやり直さない）
@@ -653,6 +669,8 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
         );
       case "rulebook":
         return <RulebookBody rules={rules} />;
+      case "bulletin":
+        return <BulletinBody day={day} rules={rules} chiefLine={MORNING[day]?.[0]?.text} />;
       case "hint":
         return <HintBody hint={caseData.hint} penalty={SCORE_HINT} />;
       case "review":
@@ -664,6 +682,7 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
     if (key === "phone") return "相談者のスマホ";
     if (key === "slip") return "相談票";
     if (key === "rulebook") return "ルールブック（確認ルール）";
+    if (key === "bulletin") return `窓口だより（${day}日目）`;
     return caseData.documents.find((d) => d.docId === key)?.label ?? MINI_LABEL[key];
   };
 
@@ -741,35 +760,17 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
               filter: "brightness(0.75)",
             }}
           />
-          <AnimatePresence>
-            {present && (
-              <motion.div
-                key="person"
-                className="absolute bottom-0 left-1/2"
-                initial={{ x: "-180%", opacity: 0 }}
-                animate={{ x: "-50%", opacity: 1 }}
-                exit={{ x: "120%", opacity: 0 }}
-                transition={{ type: "tween", duration: 0.55, ease: "easeOut" }}
-              >
-                <Portrait id={persona.portrait} expression={expression} fallback={persona.name[0]} size={Math.min(140, Math.round(glassH * 0.82))} onShown={() => setPortraitShown(true)} />
-              </motion.div>
-            )}
-          </AnimatePresence>
+          <Entrant
+            portraitId={persona.portrait}
+            expression={expression}
+            fallback={persona.name[0]}
+            phase={entrant}
+            glassH={glassH}
+            onShown={() => setPortraitShown(true)}
+          />
           {/* ガラスの反射 */}
           <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/15 via-transparent to-transparent" />
-          <AnimatePresence mode="wait">
-            {bubble && (
-              <motion.p
-                key={bubble}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                className="font-pixel absolute left-1.5 right-1.5 top-1.5 z-10 rounded-sm border-2 border-[var(--desk-ink)] bg-[var(--desk-paper)] px-2 py-1 text-[14px] leading-snug text-[var(--desk-ink)]"
-              >
-                {bubble}
-              </motion.p>
-            )}
-          </AnimatePresence>
+          <SpeechStack lines={lines} />
         </section>
 
         {/* カウンター：受け取った書類のミニ版・スピーカー・ヒント */}

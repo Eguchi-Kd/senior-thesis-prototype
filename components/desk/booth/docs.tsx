@@ -163,6 +163,34 @@ export function RulebookBody({ rules }: { rules: DayPlan["rules"] }) {
   );
 }
 
+/** 窓口だより：その日の朝の紙と同じ中身（見出し＝今日から追加のルール、引き続き守ること、主任の一言） */
+export function BulletinBody({ day, rules, chiefLine }: { day: number; rules: DayPlan["rules"]; chiefLine?: string }) {
+  const newRule = rules.find((r) => r.isNew);
+  const oldRules = rules.filter((r) => !r.isNew);
+  return (
+    <div className="text-[var(--desk-ink)]">
+      <p className="font-pixel border-b-4 border-double border-[var(--desk-ink)] pb-0.5 text-center text-lg font-bold tracking-widest">窓口だより　研修{day}日目</p>
+      {newRule && (
+        <div className="mt-1">
+          <p className="font-pixel inline-block bg-[var(--desk-red)] px-1 text-[12px] font-bold text-white">本日から追加</p>
+          <p className="font-pixel mt-0.5 text-[15px] font-bold leading-snug">{newRule.text}</p>
+        </div>
+      )}
+      {oldRules.length > 0 && (
+        <div className="mt-1 border-t border-[var(--desk-ash)] pt-1">
+          <p className="font-pixel text-[12px] font-bold text-[var(--desk-slate)]">引き続き守ること</p>
+          <ul className="list-disc pl-5 text-[14px] leading-snug">
+            {oldRules.map((r) => (
+              <li key={r.id}>{r.text}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {chiefLine && <p className="mt-1 border-t border-[var(--desk-ash)] pt-1 text-[14px] leading-snug">主任より　{chiefLine}</p>}
+    </div>
+  );
+}
+
 /** 先輩のメモ（ヒント）：シナリオの hint をそのまま */
 export function HintBody({ hint, penalty }: { hint: string; penalty: number }) {
   return (

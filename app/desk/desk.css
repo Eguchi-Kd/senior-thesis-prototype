@@ -161,3 +161,51 @@
     opacity: 1;
   }
 }
+
+/* 相談者の登場（参考動画 docs/登場シーン.mp4）：左下から黒いシルエットが上下に揺れながら歩いてくる */
+.entrant-walkin {
+  animation: entrant-walkin 800ms steps(8, end) both;
+}
+@keyframes entrant-walkin {
+  from {
+    transform: translate(-150%, 16%);
+  }
+  to {
+    transform: translate(-50%, 0);
+  }
+}
+.entrant-walkout {
+  animation: entrant-walkout 700ms steps(7, end) 200ms both;
+}
+@keyframes entrant-walkout {
+  from {
+    transform: translate(-50%, 0);
+  }
+  to {
+    transform: translate(60%, 16%);
+  }
+}
+/* 歩くときの上下の揺れ */
+.entrant-bob {
+  animation: entrant-bob 200ms steps(1, end) infinite;
+}
+@keyframes entrant-bob {
+  0% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+/* 待っている間の呼吸（2px、約2秒） */
+.entrant-breathe {
+  animation: entrant-breathe 2.2s steps(1, end) infinite;
+}
+@keyframes entrant-breathe {
+  0% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(2px);
+  }
+}
