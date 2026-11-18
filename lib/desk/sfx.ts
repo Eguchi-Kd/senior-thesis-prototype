@@ -1,6 +1,7 @@
 // 照合型ゲーム（/desk）の効果音・BGM。howler（導入済み）の薄い包み。
-// 音のファイルは public/desk/sfx/<file> に置くだけで鳴る。ファイルが無い・読めない・自動再生が止められた場合は
-// 何もせず無音で続行する（ゲームを止めない）。一覧と選び方は docs/照合型ゲーム_効果音リスト.md。
+// 音のファイルは public/desk/sfx/<file> に置くだけで鳴る（pnpm dev / build の前に scripts/list_sfx.cjs が
+// 置いてある音の一覧 index.json を作り、ここではその一覧にある音だけを読む＝無い音を要求して 404 を出さない）。
+// ファイルが無い・読めない・自動再生が止められた場合は何もせず無音で続行する。一覧と選び方は docs/照合型ゲーム_効果音リスト.md。
 
 import { Howl, Howler } from "howler";
 import { asset } from "@/lib/basePath";
@@ -66,6 +67,28 @@ export type SoundStatus = "loading" | "loaded" | "missing";
 const howls = new Map<SoundName, Howl>();
 const status = new Map<SoundName, SoundStatus>();
 const MUTE_KEY = "scamDetective.desk.muted";
+/** public/desk/sfx/index.json に載っている（＝置いてある）ファイル名。読み込む前は null */
+let available: Set<string> | null = null;
+let indexRequested = false;
+
+/** 置いてある音の一覧を一度だけ読む。読めなければ空（＝全部無音） */
+function loadIndex(): void {
+  if (indexRequested || typeof window === "undefined") return;
+  indexRequested = true;
+  fetch(asset("/desk/sfx/index.json"), { cache: "no-store" })
+    .then((r) => (r.ok ? r.json() : { files: [] }))
+    .then((j: { files?: string[] }) => {
+      available = new Set(Array.isArray(j.files) ? j.files : []);
+      (Object.keys(SOUNDS) as SoundName[]).forEach((n) => {
+        if (!available?.has(SOUNDS[n].file)) status.set(n, "missing");
+        else get(n);
+      });
+      Howler.mute(isMuted());
+    })
+    .catch(() => {
+      available = new Set();
+    });
+}
 
 function create(name: SoundName): Howl | null {
   if (typeof window === "undefined") return null;
@@ -93,20 +116,24 @@ function create(name: SoundName): Howl | null {
 function get(name: SoundName): Howl | null {
   const cached = howls.get(name);
   if (cached) return cached;
+  // 一覧をまだ読んでいない・一覧に無い音は作らない（ファイルを要求しない）
+  if (!available || !available.has(SOUNDS[name].file)) return null;
   const h = create(name);
   if (h) howls.set(name, h);
   return h;
 }
 
-/** 全部の音を先に読み込む（タイトル画面で呼ぶ）。無いファイルは missing になるだけ */
+/** 置いてある音を先に読み込む（タイトル画面で呼ぶ）。無い音は missing になるだけで、ファイルは要求しない */
 export function preloadSounds(): void {
-  (Object.keys(SOUNDS) as SoundName[]).forEach(get);
+  loadIndex();
+  if (available) (Object.keys(SOUNDS) as SoundName[]).forEach(get);
   Howler.mute(isMuted());
 }
 
 /** 鳴らす。読み込めていない音は鳴らさない */
 export function playSound(name: SoundName): void {
   try {
+    loadIndex();
     const h = get(name);
     if (!h || status.get(name) === "missing") return;
     if (SOUNDS[name].loop && h.playing()) return;

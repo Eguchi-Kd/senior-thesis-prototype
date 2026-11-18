@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Case, CaseLog, Confidence, Decision, FieldRef, Mark } from "@/lib/desk/types";
 import type { DayPlan } from "@/lib/desk/days";
@@ -16,7 +16,6 @@ import { EvidenceBody, HintBody, PhoneBody, ReviewBody, RulebookBody, SlipBody }
 import { InspectOverlay } from "./InspectOverlay";
 import {
   COUNTER_ORDER,
-  DESK_ONLY,
   MINI_LABEL,
   MINI_SCALE,
   STAMP_BAR_H,
@@ -114,6 +113,10 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
   const [barOpen, setBarOpen] = useState(false);
   const [pressing, setPressing] = useState<Decision | null>(null);
   const [inkTilt, setInkTilt] = useState(0);
+  // 押印の直後だけ true。書類を動かして描き直しても、押印のアニメーションを繰り返さない
+  const [inkFresh, setInkFresh] = useState(false);
+  // 相談票を窓口へ渡している最中の演出（1＝カウンターへ縮む、2＝相談者へ渡って消える）
+  const [handing, setHanding] = useState<0 | 1 | 2>(0);
   const [toast, setToast] = useState<string | null>(null);
   const [log, setLog] = useState<CaseLog | null>(resumeLog);
   const [newCard, setNewCard] = useState(false);
@@ -211,17 +214,26 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
     return () => [t1, ...timers].forEach((t) => window.clearTimeout(t));
   }, [arrived, persona.intro, caseData.documents, moveDoc]);
 
-  // 相談票を窓口へ返した → 判定確定
+  // 相談票を窓口へ返す：判定はこの時点で確定（rtMs の終点）。相談票が縮んでカウンターへ移り、
+  // 相談者の手元へ上がって消える演出（約0.7秒）の後に、反応・解説へ進む
   const finalize = useCallback(() => {
+    if (handing !== 0 || stage !== "working") return;
     const result = finishCase(caseData, s, { day, order, now: now(), portraitShown });
-    setNewCard(result.correct && !cards.includes(caseData.scenarioId));
-    setLog(result);
     setBarOpen(false);
     if (s.inspecting) dispatch({ type: "toggleInspect", now: now() });
-    moveDoc("slip", { place: "none" });
-    setStage("returned");
-    onDecided(result);
-  }, [caseData, s, day, order, portraitShown, cards, moveDoc, onDecided]);
+    setDocs((d) => ({ ...d, slip: { ...d.slip, place: "desk", z: 400 } }));
+    setHanding(1);
+    playSound("slide");
+    window.setTimeout(() => setHanding(2), 360);
+    window.setTimeout(() => {
+      setHanding(0);
+      setNewCard(result.correct && !cards.includes(caseData.scenarioId));
+      setLog(result);
+      moveDoc("slip", { place: "none" });
+      setStage("returned");
+      onDecided(result);
+    }, 700);
+  }, [handing, stage, caseData, s, day, order, portraitShown, cards, moveDoc, onDecided]);
 
   // 返した後：反応 → （不正解なら）指導票の印字 → 解説メモ → 相談者が去る
   useEffect(() => {
@@ -323,19 +335,14 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
       const x = dr.px - dr.offX;
       const y = dr.py - dr.offY;
       if (overWindow) {
-        if (key === "slip") {
+        // ガラスの部分（相談者）へ相談票を落としたら「返す」。それ以外の書類・カウンター部分はミニに戻すだけ
+        const onGlass = dr.py < Math.round(size.h * 0.5);
+        if (key === "slip" && onGlass) {
           if (s.decision !== null && s.confidence !== null && stage === "working") {
             finalize();
             return;
           }
           say(s.decision === null ? "まだ判定のスタンプを押していません" : "確信度に丸を付けてから返してください");
-          if (dr.fromCounter) return;
-          moveDoc(key, { ...clampToDesk(key, dl + 8, y, size), z: ++zTop.current });
-          return;
-        }
-        if (DESK_ONLY.includes(key)) {
-          moveDoc(key, { ...clampToDesk(key, x, y, size), z: ++zTop.current });
-          return;
         }
         if (!dr.fromCounter) {
           moveDoc(key, { place: "counter" });
@@ -398,11 +405,19 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
     window.setTimeout(() => {
       playSound("stamp");
       setInkTilt(Math.round(Math.random() * 14 - 7));
+      setInkFresh(true);
+      window.setTimeout(() => setInkFresh(false), 450);
       dispatch({ type: "pickDecision", decision });
     }, 120);
   };
   const useHint = () => {
     if (stage !== "working") return;
+    // 2回目以降は、出しておいた先輩のメモを机に出し直すだけ（減点・記録は1回目だけ）
+    if (s.hintUsed) {
+      if (docs.hint.place !== "desk") bringToDesk("hint");
+      else moveDoc("hint", { z: ++zTop.current });
+      return;
+    }
     playSound("hint");
     dispatch({ type: "openHint", now: now() });
     dispatch({ type: "closeHint" });
@@ -444,6 +459,7 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
             isPractice={caseData.isPractice}
             decision={s.decision}
             inkTilt={inkTilt}
+            inkFresh={inkFresh}
             confidence={s.confidence}
             onConfidence={onConfidence}
             locked={stage !== "working"}
@@ -465,7 +481,19 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
     return caseData.documents.find((d) => d.docId === key)?.label ?? MINI_LABEL[key];
   };
 
-  const slipReady = s.decision !== null && s.confidence !== null && stage === "working";
+  const slipReady = s.decision !== null && s.confidence !== null && stage === "working" && handing === 0;
+
+  // 書類の位置。相談票を返す演出の間は、カウンター→相談者の手元へ CSS の transition で動かす
+  const docStyle = (k: DocKey): CSSProperties => {
+    const base: CSSProperties = { left: docs[k].x, top: docs[k].y, zIndex: docs[k].z };
+    if (k !== "slip" || handing === 0) return base;
+    const w = docWidth("slip", size);
+    const toCounter = { left: Math.round(dl / 2 - (w * MINI_SCALE) / 2), top: glassH + 8 };
+    const toPerson = { left: Math.round(dl / 2 - (w * 0.25) / 2), top: Math.round(glassH * 0.55) };
+    return handing === 1
+      ? { ...base, ...toCounter, zIndex: 400, transform: `scale(${MINI_SCALE}) rotate(-4deg)`, transformOrigin: "0 0", transition: "left 340ms ease-in, top 340ms ease-in, transform 340ms ease-in", pointerEvents: "none" }
+      : { ...base, ...toPerson, zIndex: 400, transform: "scale(0.25) rotate(-12deg)", transformOrigin: "0 0", opacity: 0, transition: "left 320ms ease-out, top 320ms ease-out, transform 320ms ease-out, opacity 320ms ease-in", pointerEvents: "none" };
+  };
 
   return (
     <div className="booth-root relative grid h-dvh grid-rows-[auto_minmax(0,1fr)] overflow-clip bg-[var(--desk-ink)]">
@@ -608,7 +636,7 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
             <button
               type="button"
               onClick={useHint}
-              disabled={stage !== "working" || s.hintUsed}
+              disabled={stage !== "working"}
               aria-label="ヒント（先輩のメモ）"
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-sm bg-[var(--desk-paper-shade)] disabled:opacity-40"
             >
@@ -642,7 +670,7 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
         {/* 机の上の書類 */}
         {size.w > 0 &&
           ALL_KEYS.filter((k) => docs[k].place === "desk" && !(drag?.moved && drag.key === k)).map((k) => (
-            <div key={k} className="absolute" style={{ left: docs[k].x, top: docs[k].y, zIndex: docs[k].z }}>
+            <div key={k} className="absolute" style={docStyle(k)}>
               <Paper
                 title={docTitle(k)}
                 variant={VARIANT[k]}
@@ -653,7 +681,7 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
                 footer={
                   k === "slip" && slipReady ? (
                     <button type="button" onClick={finalize} className="font-pixel h-11 shrink-0 bg-[var(--desk-navy)] text-[15px] font-bold text-white">
-                      窓口へ返す（または窓口へ引っぱる）
+                      窓口へ返す
                     </button>
                   ) : undefined
                 }

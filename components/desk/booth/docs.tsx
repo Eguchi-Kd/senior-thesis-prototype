@@ -82,6 +82,7 @@ export function SlipBody({
   isPractice,
   decision,
   inkTilt,
+  inkFresh,
   confidence,
   onConfidence,
   locked,
@@ -90,6 +91,8 @@ export function SlipBody({
   isPractice: boolean;
   decision: Decision | null;
   inkTilt: number;
+  /** 押した直後だけ true（押印のアニメーションは初めて押したときだけ再生する） */
+  inkFresh: boolean;
   confidence: Confidence | null;
   onConfidence: (c: Confidence) => void;
   locked: boolean;
@@ -109,7 +112,7 @@ export function SlipBody({
           <span className="font-pixel text-[13px] text-[var(--desk-slate)]">判定印（スタンプの下に置いて押す）</span>
         ) : (
           <span
-            className="font-pixel ink-stamp rounded-md border-4 px-3 py-0.5 text-xl font-bold"
+            className={`font-pixel rounded-md border-4 px-3 py-0.5 text-xl font-bold opacity-90 ${inkFresh ? "ink-stamp" : ""}`}
             style={{
               color: decision === "report" ? "var(--desk-red)" : "var(--desk-blue)",
               borderColor: decision === "report" ? "var(--desk-red)" : "var(--desk-blue)",

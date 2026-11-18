@@ -2,11 +2,8 @@
 
 export type DocKey = "calendar" | "receipt" | "poster" | "phone" | "slip" | "rulebook" | "hint" | "review";
 
-/** カウンター（窓口）に並べる順番 */
-export const COUNTER_ORDER: DocKey[] = ["slip", "phone", "calendar", "receipt", "poster", "rulebook"];
-
-/** カウンターへ戻せない書類（机にだけ出るもの） */
-export const DESK_ONLY: DocKey[] = ["hint", "review"];
+/** カウンター（窓口）に並べる順番。どの書類もカウンターへ戻せる */
+export const COUNTER_ORDER: DocKey[] = ["slip", "phone", "calendar", "receipt", "poster", "rulebook", "hint", "review"];
 
 export const MINI_LABEL: Record<DocKey, string> = {
   calendar: "カレンダー",

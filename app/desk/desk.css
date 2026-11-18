@@ -98,7 +98,6 @@
 /* 押印のインク：一瞬大きく、すぐに紙へ沈む */
 .ink-stamp {
   animation: ink-land 260ms cubic-bezier(0.2, 1.6, 0.4, 1) both;
-  mix-blend-mode: multiply;
 }
 @keyframes ink-land {
   0% {
