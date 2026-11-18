@@ -14,6 +14,7 @@ import { Portrait } from "../Portrait";
 import { Paper, type PaperVariant } from "./Paper";
 import { EvidenceBody, HintBody, PhoneBody, ReviewBody, RulebookBody, SlipBody } from "./docs";
 import { InspectOverlay } from "./InspectOverlay";
+import { impulseFrom, isResting, materialOf, releaseVelocity, step, tiltFor, type Sample } from "@/lib/desk/physics";
 import {
   COUNTER_ORDER,
   MINI_LABEL,
@@ -63,6 +64,8 @@ interface DocPos {
   x: number;
   y: number;
   z: number;
+  /** 傾き（度）。動いている間だけ速さに応じて傾く */
+  rot: number;
 }
 
 type Docs = Record<DocKey, DocPos>;
@@ -78,10 +81,12 @@ interface Drag {
   py: number;
   moved: boolean;
   fromCounter: boolean;
+  /** 直近のポインタの位置（離した瞬間の速さを測る） */
+  samples: Sample[];
 }
 
 const ALL_KEYS: DocKey[] = ["calendar", "receipt", "poster", "phone", "slip", "rulebook", "hint", "review"];
-const emptyDocs = (): Docs => Object.fromEntries(ALL_KEYS.map((k) => [k, { place: "none", x: 0, y: 0, z: 0 }])) as Docs;
+const emptyDocs = (): Docs => Object.fromEntries(ALL_KEYS.map((k) => [k, { place: "none", x: 0, y: 0, z: 0, rot: 0 }])) as Docs;
 const MOVE_THRESHOLD = 6;
 
 const VARIANT: Record<DocKey, PaperVariant> = {
@@ -93,6 +98,18 @@ const VARIANT: Record<DocKey, PaperVariant> = {
   rulebook: "rulebook",
   hint: "sticky",
   review: "review",
+};
+
+/** 書類の重さの種類（lib/desk/physics.ts の MATERIALS） */
+const MATERIAL_KIND: Record<DocKey, string> = {
+  calendar: "paper",
+  receipt: "paper",
+  poster: "paper",
+  phone: "phone",
+  slip: "slip",
+  rulebook: "rulebook",
+  hint: "sticky",
+  review: "paper",
 };
 
 /** 練習の3手順（状態から「いま何をすればよいか」を決める） */
@@ -157,7 +174,7 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
   // 判定後から再開した場合：解説メモだけを机に出しておく
   useEffect(() => {
     if (!resumeLog || size.w === 0) return;
-    setDocs((d) => (d.review.place === "desk" ? d : { ...d, review: { place: "desk", ...defaultSlot("review", size), z: ++zTop.current } }));
+    setDocs((d) => (d.review.place === "desk" ? d : { ...d, review: { place: "desk", ...defaultSlot("review", size), z: ++zTop.current, rot: 0 } }));
     reviewShownAt.current ??= Date.now();
   }, [resumeLog, size]);
 
@@ -248,7 +265,7 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
         }
       }, 700),
       window.setTimeout(() => {
-        setDocs((d) => ({ ...d, review: { place: "desk", ...defaultSlot("review", size), z: ++zTop.current } }));
+        setDocs((d) => ({ ...d, review: { place: "desk", ...defaultSlot("review", size), z: ++zTop.current, rot: 0 } }));
         reviewShownAt.current = Date.now();
         playSound("slide");
         if (log.correct && newCard) window.setTimeout(() => playSound("card"), 500);
@@ -271,20 +288,74 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
     onNext(reviewShownAt.current === null ? null : Date.now() - reviewShownAt.current);
   };
 
-  // ---- 書類のドラッグ ----
+  // ---- 書類のドラッグと、重さ・慣性（lib/desk/physics.ts） ----
   const toStage = (clientX: number, clientY: number) => {
     const r = stageRef.current?.getBoundingClientRect();
     return { x: clientX - (r?.left ?? 0), y: clientY - (r?.top ?? 0) };
   };
 
+  // 滑っている書類の速さ。requestAnimationFrame の1つのループで、動いている書類だけを進める
+  const sliding = useRef(new Map<DocKey, { vx: number; vy: number }>());
+  const rafId = useRef(0);
+  const sizeRef = useRef(size);
+  useEffect(() => {
+    sizeRef.current = size;
+  }, [size]);
+  const runPhysics = useCallback(() => {
+    if (rafId.current) return;
+    let last = performance.now();
+    const tick = (t: number) => {
+      const dt = Math.min(0.05, (t - last) / 1000);
+      last = t;
+      const sz = sizeRef.current;
+      setDocs((d) => {
+        const nd = { ...d };
+        for (const [k, v] of sliding.current) {
+          const m = materialOf(MATERIAL_KIND[k]);
+          const w = Math.min(docWidth(k, sz), deskWidth(sz));
+          const bounds = { minX: deskLeft(sz), maxX: deskLeft(sz) + deskWidth(sz) - w, minY: 0, maxY: sz.h - 52 };
+          const b = step({ x: d[k].x, y: d[k].y, vx: v.vx, vy: v.vy }, dt, m, bounds);
+          if (isResting(b)) {
+            sliding.current.delete(k);
+            nd[k] = { ...d[k], x: b.x, y: b.y, rot: 0 };
+          } else {
+            sliding.current.set(k, { vx: b.vx, vy: b.vy });
+            nd[k] = { ...d[k], x: b.x, y: b.y, rot: tiltFor(b.vx, m) };
+          }
+        }
+        return nd;
+      });
+      rafId.current = sliding.current.size > 0 ? requestAnimationFrame(tick) : 0;
+    };
+    rafId.current = requestAnimationFrame(tick);
+  }, []);
+  const kick = useCallback(
+    (key: DocKey, vx: number, vy: number) => {
+      if (Math.hypot(vx, vy) < 1) return;
+      sliding.current.set(key, { vx, vy });
+      runPhysics();
+    },
+    [runPhysics],
+  );
+  useEffect(() => () => cancelAnimationFrame(rafId.current), []);
+  // 照合中は書類を動かさない（原作どおり固定）
+  useEffect(() => {
+    if (!s.inspecting) return;
+    sliding.current.clear();
+    setDocs((d) => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, { ...v, rot: 0 }])) as Docs);
+  }, [s.inspecting]);
+
   const startDrag = (key: DocKey, e: ReactPointerEvent, fromCounter: boolean) => {
     if (stage !== "working" && !(stage === "done" || stage === "returned")) return;
+    if (handing !== 0) return;
     if (e.button !== 0 && e.pointerType === "mouse") return;
     const p = toStage(e.clientX, e.clientY);
     const d = docs[key];
+    sliding.current.delete(key);
     const offX = fromCounter ? 28 : p.x - d.x;
     const offY = fromCounter ? 16 : p.y - d.y;
-    const dr: Drag = { key, pointerId: e.pointerId, offX, offY, startX: p.x, startY: p.y, px: p.x, py: p.y, moved: false, fromCounter };
+    const t0 = performance.now();
+    const dr: Drag = { key, pointerId: e.pointerId, offX, offY, startX: p.x, startY: p.y, px: p.x, py: p.y, moved: false, fromCounter, samples: [{ x: p.x, y: p.y, t: t0 }] };
     dragRef.current = dr;
     setDrag(dr);
     // 指を離す操作を取りこぼさないよう、つかんだ瞬間にリスナーを付ける（描画を待たない）
@@ -293,9 +364,19 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
       if (!cur || ev.pointerId !== cur.pointerId) return;
       const q = toStage(ev.clientX, ev.clientY);
       const moved = cur.moved || Math.hypot(q.x - cur.startX, q.y - cur.startY) > MOVE_THRESHOLD;
-      const upd = { ...cur, px: q.x, py: q.y, moved };
+      const t = performance.now();
+      const samples = [...cur.samples, { x: q.x, y: q.y, t }].filter((sm) => t - sm.t < 200);
+      const upd = { ...cur, px: q.x, py: q.y, moved, samples };
       dragRef.current = upd;
       setDrag(upd);
+      if (moved) {
+        // つかんだ書類そのものを動かす（複製は作らない）。横に速く動かすほど少し傾く
+        const v = releaseVelocity(samples, materialOf(MATERIAL_KIND[cur.key]));
+        setDocs((dd) => ({
+          ...dd,
+          [cur.key]: { ...dd[cur.key], place: "desk", x: q.x - cur.offX, y: q.y - cur.offY, z: 300, rot: tiltFor(v.vx, materialOf(MATERIAL_KIND[cur.key])) },
+        }));
+      }
     };
     const onUp = (ev: PointerEvent) => {
       const cur = dragRef.current;
@@ -324,7 +405,7 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
           return;
         }
         if (key === "slip" && barOpen && s.decision === null) {
-          moveDoc("slip", { ...underBarSlot(size), z: ++zTop.current });
+          moveDoc("slip", { ...underBarSlot(size), z: ++zTop.current, rot: 0 });
           dispatch({ type: "docEvent", doc: key, action: "move", now: now() });
           return;
         }
@@ -344,20 +425,30 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
           }
           say(s.decision === null ? "まだ判定のスタンプを押していません" : "確信度に丸を付けてから返してください");
         }
-        if (!dr.fromCounter) {
-          moveDoc(key, { place: "counter" });
-          dispatch({ type: "docEvent", doc: key, action: "toCounter", now: now() });
-        }
+        moveDoc(key, { place: "counter", rot: 0 });
+        if (!dr.fromCounter) dispatch({ type: "docEvent", doc: key, action: "toCounter", now: now() });
+        playSound("slide");
         return;
       }
+      const pos = clampToDesk(key, x, y, size);
+      moveDoc(key, { place: "desk", ...pos, z: ++zTop.current, rot: 0 });
       if (dr.fromCounter) {
-        bringToDesk(key, { x, y });
-        return;
+        dispatch({ type: "docEvent", doc: key, action: "toDesk", now: now() });
+        if (key === "rulebook") {
+          dispatch({ type: "openRulebook", now: now() });
+          dispatch({ type: "closeRulebook" });
+        }
+        playSound("slide");
+      } else {
+        dispatch({ type: "docEvent", doc: key, action: "move", now: now() });
       }
-      moveDoc(key, { ...clampToDesk(key, x, y, size), z: ++zTop.current });
-      dispatch({ type: "docEvent", doc: key, action: "move", now: now() });
+      // 離した勢いで滑る（照合中は滑らせない）
+      if (!s.inspecting) {
+        const v = releaseVelocity(dr.samples, materialOf(MATERIAL_KIND[key]));
+        kick(key, v.vx, v.vy);
+      }
     },
-    [size, stage, barOpen, s.decision, s.confidence, bringToDesk, moveDoc, finalize, say],
+    [size, stage, barOpen, s.decision, s.confidence, s.inspecting, bringToDesk, moveDoc, finalize, say, kick],
   );
 
   // 指を離したときの処理は、最新の状態を見る関数を ref 経由で呼ぶ
@@ -365,6 +456,19 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
   useEffect(() => {
     endDragRef.current = endDrag;
   }, [endDrag]);
+
+  /** スタンプを押した衝撃：机の上の書類が少し跳ねる */
+  const shake = useCallback(
+    (cx: number, cy: number) => {
+      for (const k of ALL_KEYS) {
+        const d = docs[k];
+        if (d.place !== "desk" || k === "slip") continue;
+        const v = impulseFrom(cx, cy, { x: d.x + docWidth(k, size) / 2, y: d.y + 40 }, materialOf(MATERIAL_KIND[k]));
+        kick(k, v.vx, v.vy);
+      }
+    },
+    [docs, size, kick],
+  );
 
   // ---- 照合・スタンプ・ヒント ----
   const onTapField = (ref: FieldRef) => {
@@ -408,6 +512,7 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
       setInkFresh(true);
       window.setTimeout(() => setInkFresh(false), 450);
       dispatch({ type: "pickDecision", decision });
+      shake(cx, STAMP_BAR_H);
     }, 120);
   };
   const useHint = () => {
@@ -485,7 +590,18 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
 
   // 書類の位置。相談票を返す演出の間は、カウンター→相談者の手元へ CSS の transition で動かす
   const docStyle = (k: DocKey): CSSProperties => {
-    const base: CSSProperties = { left: docs[k].x, top: docs[k].y, zIndex: docs[k].z };
+    const dragging = drag?.moved && drag.key === k;
+    // つかんでいる書類：窓口の上では小さく（カウンターへ戻す目安）、机に入ると大きくなる。少し浮いて影が伸びる
+    const scale = dragging && drag.px < dl ? MINI_SCALE : 1;
+    const base: CSSProperties = {
+      left: docs[k].x,
+      top: docs[k].y,
+      zIndex: docs[k].z,
+      transform: `rotate(${docs[k].rot}deg) scale(${scale})`,
+      transformOrigin: dragging ? `${drag.offX}px ${drag.offY}px` : "50% 30%",
+      transition: dragging ? "transform 120ms ease-out, filter 120ms" : "transform 180ms ease-out, filter 160ms",
+      filter: dragging ? "drop-shadow(8px 12px 0 rgba(0,0,0,0.35))" : undefined,
+    };
     if (k !== "slip" || handing === 0) return base;
     const w = docWidth("slip", size);
     const toCounter = { left: Math.round(dl / 2 - (w * MINI_SCALE) / 2), top: glassH + 8 };
@@ -669,7 +785,7 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
 
         {/* 机の上の書類 */}
         {size.w > 0 &&
-          ALL_KEYS.filter((k) => docs[k].place === "desk" && !(drag?.moved && drag.key === k)).map((k) => (
+          ALL_KEYS.filter((k) => docs[k].place === "desk").map((k) => (
             <div key={k} className="absolute" style={docStyle(k)}>
               <Paper
                 title={docTitle(k)}
@@ -690,33 +806,6 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
               </Paper>
             </div>
           ))}
-
-        {/* つかんでいる書類（窓口の上では小さく、机に入ると大きくなる） */}
-        {drag?.moved && (
-          <div
-            className="pointer-events-none absolute"
-            style={{
-              left: drag.px - drag.offX,
-              top: drag.py - drag.offY,
-              zIndex: 200,
-              transform: `scale(${drag.px < dl ? MINI_SCALE : 1}) rotate(${drag.moved ? -1.5 : 0}deg)`,
-              transformOrigin: `${drag.offX}px ${drag.offY}px`,
-              transition: "transform 120ms ease-out",
-              filter: "drop-shadow(6px 8px 0 rgba(0,0,0,0.35))",
-            }}
-          >
-            <Paper
-              title={docTitle(drag.key)}
-              variant={VARIANT[drag.key]}
-              width={docWidth(drag.key, size)}
-              maxHeight={paperMaxHeight(drag.py - drag.offY, size)}
-              inspecting={false}
-              onGrab={() => {}}
-            >
-              {renderBody(drag.key)}
-            </Paper>
-          </div>
-        )}
 
         {/* スタンプバー：右端のタブで出し入れ */}
         {size.w > 0 && (

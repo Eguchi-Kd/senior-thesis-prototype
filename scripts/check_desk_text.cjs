@@ -238,6 +238,37 @@ function checkCaseState(caseState, keyPairs, toCase, scenarios) {
   console.log(`案件状態 ${n + 2}通りの机上シミュレーションに不整合なし`);
 }
 
+// 重さと慣性（lib/desk/physics.ts）：必ず止まる・机の外へ出ない・重いほど滑らない・傾きの上限
+function checkPhysics(ph) {
+  const bounds = { minX: 100, maxX: 500, minY: 0, maxY: 300 };
+  const run = (kind, vx, vy) => {
+    const m = ph.materialOf(kind);
+    let b = { x: 300, y: 150, vx, vy };
+    let n = 0;
+    let dist = 0;
+    while (!ph.isResting(b) && n < 2000) {
+      const nb = ph.step(b, 1 / 60, m, bounds);
+      dist += Math.hypot(nb.x - b.x, nb.y - b.y);
+      b = nb;
+      n++;
+    }
+    return { b, n, dist };
+  };
+  const light = run("paper", 900, 0);
+  const heavy = run("phone", 900, 0);
+  check(light.n < 2000 && heavy.n < 2000, "滑った書類が必ず止まる");
+  check(heavy.dist < light.dist, `重い物ほど滑らない（紙 ${Math.round(light.dist)}px > スマホ ${Math.round(heavy.dist)}px）`);
+  const wall = run("paper", 6000, 6000);
+  check(wall.b.x >= bounds.minX && wall.b.x <= bounds.maxX && wall.b.y >= bounds.minY && wall.b.y <= bounds.maxY, "強く投げても机の外へ出ない");
+  const samples = [{ x: 0, y: 0, t: 0 }, { x: 40, y: 0, t: 40 }, { x: 80, y: 0, t: 80 }];
+  const vPaper = ph.releaseVelocity(samples, ph.materialOf("paper"));
+  const vStamp = ph.releaseVelocity(samples, ph.materialOf("stamp"));
+  check(Math.round(vPaper.vx) === 1000 && vStamp.vx < vPaper.vx, `離した速さ（紙 ${Math.round(vPaper.vx)}px/秒、スタンプはそれより遅い）`);
+  check(Math.abs(ph.tiltFor(99999, ph.materialOf("paper"))) === ph.MAX_TILT_DEG, "傾きは上限まで");
+  check(Math.abs(ph.tiltFor(300, ph.materialOf("rulebook"))) < Math.abs(ph.tiltFor(300, ph.materialOf("paper"))), "重いほど傾かない");
+  console.log(`物理    紙 ${Math.round(light.dist)}px／スマホ ${Math.round(heavy.dist)}px で停止、壁で跳ね返り机の中に収まる`);
+}
+
 async function main() {
   const { allScenarios } = await import(pathToFileURL(path.join(ROOT, "lib/scenarios.ts")).href);
   const { practiceScenario } = await import(pathToFileURL(path.join(ROOT, "scenarios/practice.ts")).href);
@@ -254,6 +285,7 @@ async function main() {
   checkScoring(scoring);
   checkDays(days, allScenarios.map((s) => s.id));
   checkCaseState(caseState, keyPairs, toCase, scenarios);
+  checkPhysics(await import(pathToFileURL(path.join(ROOT, "lib/desk/physics.ts")).href));
 
   if (failures.length) {
     console.error(`\nNG ${failures.length}件`);
