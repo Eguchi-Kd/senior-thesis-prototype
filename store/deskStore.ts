@@ -40,6 +40,8 @@ export interface DeskState {
   finishIntro: (skipped: boolean) => void;
   openDesk: () => void;
   recordCase: (log: CaseLog) => void;
+  /** 直前の案件ログに後から分かる値（解説メモを読んだ時間など）を書き足す */
+  annotateLastLog: (patch: Partial<CaseLog>) => void;
   nextAfterFeedback: () => void;
   nextDay: () => void;
   finishEnding: () => void;
@@ -114,6 +116,14 @@ export const useDeskStore = create<DeskState>()(
         const s = get();
         const cards = log.correct && !s.cards.includes(log.scenarioId) ? [...s.cards, log.scenarioId] : s.cards;
         set({ logs: [...s.logs, log], lastLog: log, trust: s.trust + log.scoreDelta, cards, phase: "feedback" });
+      },
+
+      annotateLastLog: (patch) => {
+        const s = get();
+        if (s.logs.length === 0) return;
+        const logs = [...s.logs];
+        logs[logs.length - 1] = { ...logs[logs.length - 1], ...patch };
+        set({ logs, lastLog: s.lastLog ? { ...s.lastLog, ...patch } : null });
       },
 
       nextAfterFeedback: () => {

@@ -19,6 +19,12 @@ export type SoundName =
   | "dialogue"
   | "dayEnd"
   | "ending"
+  | "speaker"
+  | "shutter"
+  | "slide"
+  | "stampBar"
+  | "inspect"
+  | "printer"
   | "bgm";
 
 export interface SoundDef {
@@ -46,6 +52,12 @@ export const SOUNDS: Record<SoundName, SoundDef> = {
   dialogue: { file: "dialogue.mp3", volume: 0.25, when: "会話で次の行に進んだとき" },
   dayEnd: { file: "day_end.mp3", volume: 0.6, when: "日次レポートを開いたとき" },
   ending: { file: "ending.mp3", volume: 0.6, when: "3日目の後の結末を開いたとき" },
+  speaker: { file: "speaker.mp3", volume: 0.5, when: "スピーカーで「次の方どうぞ」と呼んだとき" },
+  shutter: { file: "shutter.mp3", volume: 0.5, when: "相談者が窓口に来た・去ったとき（窓口の仕切りの開閉）" },
+  slide: { file: "slide.mp3", volume: 0.4, when: "書類がカウンターに置かれたとき・書類を机へ出したとき" },
+  stampBar: { file: "stamp_bar.mp3", volume: 0.5, when: "スタンプバーを出し入れしたとき（金属のレールが滑る音）" },
+  inspect: { file: "inspect.mp3", volume: 0.4, when: "照合（検査モード）を始めた・終えたとき" },
+  printer: { file: "printer.mp3", volume: 0.6, when: "不正解のとき、指導票が印字されて出てくるとき" },
   bgm: { file: "bgm.mp3", volume: 0.15, loop: true, when: "窓口を開けてから最終結果まで流れる環境音（任意）" },
 };
 

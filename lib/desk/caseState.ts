@@ -4,7 +4,7 @@
 
 import { isKeyPairComparison, sameRef } from "./keyPairs";
 import { scoreCase } from "./scoring";
-import type { Case, CaseLog, Comparison, Confidence, Decision, DocId, FieldRef, Mark } from "./types";
+import type { Case, CaseLog, Comparison, Confidence, Decision, DocAction, DocId, FieldRef, Mark } from "./types";
 
 /** 照合トレイに表示する履歴の最大件数（ログには削除分も含めて全件残す） */
 export const TRAY_HISTORY_MAX = 10;
@@ -27,9 +27,16 @@ export interface CaseState {
   decision: Decision | null;
   confidence: Confidence | null;
   dialogueSkipped: boolean;
+  /** 検査モード中か（このときだけ項目を選べる。書類は動かせない） */
+  inspecting: boolean;
+  inspectToggles: number;
+  docEvents: { doc: string; action: DocAction; at: number }[];
 }
 
 export type CaseAction =
+  | { type: "begin"; now: number }
+  | { type: "toggleInspect"; now: number }
+  | { type: "docEvent"; doc: string; action: DocAction; now: number }
   | { type: "openDoc"; docId: DocId; now: number }
   | { type: "toggleField"; ref: FieldRef; now: number }
   | { type: "clearSelection" }
@@ -62,6 +69,9 @@ export function initialCaseState(now: number, firstDoc: DocId = "calendar", dial
     decision: null,
     confidence: null,
     dialogueSkipped,
+    inspecting: false,
+    inspectToggles: 0,
+    docEvents: [],
   };
 }
 
@@ -94,6 +104,20 @@ function mark(s: CaseState, m: Mark, now: number): CaseState {
 
 export function caseReducer(s: CaseState, a: CaseAction): CaseState {
   switch (a.type) {
+    case "begin":
+      // 書類がカウンターに置かれた時刻を案件の開始にする（desk-proto-2 の rtMs の起点）
+      return { ...s, openedAt: a.now, docTabViews: [], docEvents: [] };
+    case "toggleInspect":
+      // 検査モードを抜けるときは選択を外す（記録済みの照合は残る）
+      return { ...s, inspecting: !s.inspecting, inspectToggles: s.inspectToggles + 1, selected: s.inspecting ? [] : s.selected };
+    case "docEvent": {
+      const at = since(s, a.now);
+      const isEvidence = a.doc === "calendar" || a.doc === "receipt" || a.doc === "poster";
+      // 資料（カレンダー・メモ・ポスター）を机へ出した・前面に出したときは、従来の docTabViews にも記録する
+      const docTabViews =
+        isEvidence && (a.action === "toDesk" || a.action === "front") ? [...s.docTabViews, { docId: a.doc as DocId, at }] : s.docTabViews;
+      return { ...s, docTabViews, docEvents: [...s.docEvents, { doc: a.doc, action: a.action, at }] };
+    }
     case "openDoc":
       if (a.docId === s.activeDoc) return s;
       return { ...s, activeDoc: a.docId, docTabViews: [...s.docTabViews, { docId: a.docId, at: since(s, a.now) }] };
@@ -157,7 +181,7 @@ export function finishCase(c: Case, s: CaseState, ctx: FinishContext): CaseLog {
     order: ctx.order,
     openedAt: s.openedAt,
     decidedAt: ctx.now,
-    // 研究1と定義が違う：案件を開いてから確信度を確定するまで（資料が最初から見えているため）
+    // 研究1と定義が違う：案件の開始（書類がカウンターに置かれた時刻）から判定の確定（相談票を返した時刻）まで
     rtMs: since(s, ctx.now),
     decision: s.decision,
     confidence: s.confidence,
@@ -171,6 +195,9 @@ export function finishCase(c: Case, s: CaseState, ctx: FinishContext): CaseLog {
     comparisons: s.comparisons,
     keyPairCompared: comparedKeyPair(c, s.comparisons),
     rulebookOpens: s.rulebookOpens,
+    inspectToggles: s.inspectToggles,
+    docEvents: s.docEvents,
+    reviewViewMs: null,
     scoreDelta: practice ? 0 : score.delta,
     dialogueSkipped: s.dialogueSkipped,
     portraitShown: ctx.portraitShown,

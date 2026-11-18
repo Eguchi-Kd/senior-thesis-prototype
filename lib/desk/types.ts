@@ -102,19 +102,22 @@ export type Confidence = 1 | 2 | 3 | 4 | 5;
 /** 信号検出のカテゴリ（研究1の SignalType と同じ）：hit=詐欺を止めた / miss=見逃し / fa=止めすぎ / cr=本物を通した */
 export type Outcome = "hit" | "miss" | "fa" | "cr";
 
+/** 書類の操作の種類 */
+export type DocAction = "toDesk" | "toCounter" | "front" | "move";
+
 /** 案件1件のログ。研究1の ScenarioLog と意味を揃える（違いはコメントに明記） */
 export interface CaseLog {
   scenarioId: number;
   day: number;
   /** 通し番号（練習を含まない、1始まり。練習は 0） */
   order: number;
-  /** 案件を開いた時刻（epoch ms） */
+  /** 案件の開始時刻（epoch ms）。desk-proto-2 は「書類がカウンターに置かれた時刻」、proto-1 は「案件画面を開いた時刻」 */
   openedAt: number;
-  /** 確信度を確定した時刻（epoch ms） */
+  /** 判定を確定した時刻（epoch ms）。desk-proto-2 は「相談票を返した時刻」、proto-1 は「確信度を確定した時刻」 */
   decidedAt: number;
   /**
-   * 反応時間。研究1は「初めて調べた時刻→判定確定」だが、本作は資料が最初から見えているため
-   * 「案件を開いた時刻→確信度確定」になる（定義差あり。報告でも明記する）
+   * 反応時間 = decidedAt − openedAt。研究1は「初めて調べた時刻→判定確定」で定義が違う（報告でも明記する）。
+   * desk-proto-2 では押印・確信度の記入・返却の操作時間を含む
    */
   rtMs: number;
   decision: Decision;
@@ -132,6 +135,12 @@ export interface CaseLog {
   /** 決め手の組（keyPairs）を照合したか */
   keyPairCompared: boolean;
   rulebookOpens: number;
+  /** 検査モード（照合）を切り替えた回数（desk-proto-2〜） */
+  inspectToggles: number;
+  /** 書類の操作（机へ出す・カウンターへ戻す・前面に出す・机の上で動かす）。desk-proto-2〜 */
+  docEvents: { doc: string; action: DocAction; at: number }[];
+  /** 判定後の解説メモを表示していた時間（ms）。次の相談者を呼んだ時点で確定（desk-proto-2〜） */
+  reviewViewMs: number | null;
   /** この案件での信頼度の増減 */
   scoreDelta: number;
   /** 案件中の会話をスキップしたか */

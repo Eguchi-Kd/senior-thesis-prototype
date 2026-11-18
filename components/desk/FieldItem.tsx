@@ -13,34 +13,48 @@ interface Props {
   onTap: (ref: FieldRef) => void;
   /** 相談された通知以外（ダミー）など、控えめに見せる */
   muted?: boolean;
+  /** 検査モード中か。false のときは押せない（書類をつかんで動かす操作を優先する） */
+  inspecting?: boolean;
 }
 
 const ORDER_LABEL = ["A", "B"];
 
-// 資料の1行／通知の1項目。タップで照合トレイに入れる。data-refkey は LinkOverlay が2点を結ぶ線を引くのに使う。
-export function FieldItem({ fieldRef, text, label, order, onTap, muted = false }: Props) {
+// 資料の1行／通知の1項目。検査モード中だけタップで選べる（選んだ2つが赤い線で結ばれる）。
+// data-refkey は InspectOverlay が線を引く位置を探すのに使う。証拠の文面は通常のゴシック体（.evidence）
+export function FieldItem({ fieldRef, text, label, order, onTap, muted = false, inspecting = true }: Props) {
   const selected = order >= 0;
+  const base = "relative w-full rounded-sm px-2 py-1 text-left";
+  const body = (
+    <>
+      {label && <span className="mr-1.5 text-[13px] font-bold text-[var(--desk-slate)]">{label}</span>}
+      <span className="evidence">{text}</span>
+      {selected && (
+        <span className="font-pixel absolute -top-2 -right-1 rounded-sm bg-[var(--desk-red)] px-1.5 text-[13px] font-bold text-white">
+          {ORDER_LABEL[order]}
+        </span>
+      )}
+    </>
+  );
+  if (!inspecting) {
+    return (
+      <div data-refkey={refKey(fieldRef)} className={`${base} ${muted ? "text-[var(--desk-slate)]" : "text-[var(--desk-ink)]"}`}>
+        {body}
+      </div>
+    );
+  }
   return (
     <button
       type="button"
       data-refkey={refKey(fieldRef)}
       aria-pressed={selected}
       onClick={() => onTap(fieldRef)}
-      className={`relative w-full min-h-11 rounded-md border px-2.5 py-1.5 text-left transition-colors ${
+      className={`${base} min-h-11 outline-2 -outline-offset-2 transition-colors ${
         selected
-          ? "border-[var(--desk-yellow)] bg-[#fff6cc] text-[var(--desk-ink)] shadow-[0_0_0_2px_var(--desk-yellow)]"
-          : muted
-            ? "border-transparent bg-white/60 text-[var(--desk-slate)] hover:bg-white/80"
-            : "border-transparent bg-white/85 text-[var(--desk-ink)] hover:bg-white"
+          ? "bg-[#ffd9d4] text-[var(--desk-ink)] outline outline-[var(--desk-red)]"
+          : `outline-dashed outline-[var(--desk-red)]/50 hover:bg-[#ffece9] ${muted ? "text-[var(--desk-slate)]" : "text-[var(--desk-ink)]"}`
       }`}
     >
-      {label && <span className="mr-1.5 text-[13px] font-bold text-[var(--desk-slate)]">{label}</span>}
-      <span className="evidence">{text}</span>
-      {selected && (
-        <span className="font-pixel absolute -top-2 -right-1 rounded bg-[var(--desk-yellow)] px-1.5 text-[13px] font-bold text-[var(--desk-ink)]">
-          {ORDER_LABEL[order]}
-        </span>
-      )}
+      {body}
     </button>
   );
 }

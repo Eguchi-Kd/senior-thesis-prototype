@@ -219,7 +219,23 @@ function checkCaseState(caseState, keyPairs, toCase, scenarios) {
   }
   check(visibleComparisons(w).length === TRAY_HISTORY_MAX && w.comparisons.length === TRAY_HISTORY_MAX + 1, "履歴の上限（表示10件・ログ全件）");
   check(c1.keyPair !== null, "S1 の決め手");
-  console.log(`案件状態 ${n + 1}通りの机上シミュレーションに不整合なし`);
+  // 5) desk-proto-2：開始（書類がカウンターに置かれた時刻）・検査モードの切替・書類操作の記録
+  let v2 = initialCaseState(0, "calendar");
+  v2 = caseReducer(v2, { type: "begin", now: 2000 });
+  v2 = caseReducer(v2, { type: "docEvent", doc: "receipt", action: "toDesk", now: 2500 });
+  v2 = caseReducer(v2, { type: "docEvent", doc: "phone", action: "toDesk", now: 2600 });
+  v2 = caseReducer(v2, { type: "toggleInspect", now: 3000 });
+  check(v2.inspecting === true, "検査モードに入る");
+  v2 = caseReducer(v2, { type: "toggleField", ref: c1.keyPair.docSide[0], now: 3100 });
+  v2 = caseReducer(v2, { type: "toggleInspect", now: 3200 });
+  check(v2.inspecting === false && v2.selected.length === 0, "検査モードを抜けると選択が外れる");
+  v2 = caseReducer(v2, { type: "pickDecision", decision: "report" });
+  v2 = caseReducer(v2, { type: "pickConfidence", confidence: 3 });
+  const l2 = finishCase(c1, v2, { day: 1, order: 1, now: 9000, portraitShown: true });
+  check(l2.openedAt === 2000 && l2.rtMs === 7000, `rtMs の起点が begin（${l2.rtMs} ≠ 7000）`);
+  check(l2.inspectToggles === 2 && l2.docEvents.length === 2 && l2.reviewViewMs === null, "inspectToggles・docEvents・reviewViewMs");
+  check(l2.docTabViews.length === 1 && l2.docTabViews[0].docId === "receipt" && l2.docTabViews[0].at === 500, "資料を机へ出した記録が docTabViews に入る");
+  console.log(`案件状態 ${n + 2}通りの机上シミュレーションに不整合なし`);
 }
 
 async function main() {

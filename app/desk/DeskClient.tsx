@@ -1,22 +1,19 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CaseScreen } from "@/components/desk/CaseScreen";
-import { CaseFeedback } from "@/components/desk/CaseFeedback";
+import { BoothScreen } from "@/components/desk/booth/BoothScreen";
 import { TitleScreen } from "@/components/desk/TitleScreen";
 import { IntroScreen } from "@/components/desk/IntroScreen";
 import { MorningScreen } from "@/components/desk/MorningScreen";
 import { DayReport } from "@/components/desk/DayReport";
 import { EndingScreen } from "@/components/desk/EndingScreen";
 import { FinalResult } from "@/components/desk/FinalResult";
-import { Dialogue } from "@/components/desk/Dialogue";
 import { DebugLogPanel } from "@/components/desk/DebugLogPanel";
 import { OrientationGuard } from "@/components/desk/OrientationGuard";
 import { buildDayPlans, scenarioForCase } from "@/lib/desk/days";
 import { toCase } from "@/lib/desk/scenarioAdapter";
 import { INITIAL_TRUST } from "@/lib/desk/scoring";
-import { getPersona } from "@/lib/desk/personas";
-import { INTERLUDE } from "@/lib/desk/story";
+import { INTERLUDE, SPEAKER_NAME } from "@/lib/desk/story";
 import { playSound, preloadSounds, stopSound } from "@/lib/desk/sfx";
 import type { CaseLog, Confidence } from "@/lib/desk/types";
 import { currentDayPlan, currentOrder, currentScenarioId, toDeskSession, useDeskStore, type DeskState } from "@/store/deskStore";
@@ -117,34 +114,30 @@ function FlowScreen({
     case "morning":
       return plan ? <MorningScreen plan={plan} trust={s.trust} onOpen={s.openDesk} /> : null;
     case "case":
-      return scenarioId === null || !plan ? null : (
-        <CaseWithInterlude
-          key={`${s.dayIndex}-${scenarioId}`}
-          scenarioId={scenarioId}
+    case "feedback": {
+      // 判定後（feedback）も同じ窓口の画面のまま。key が変わらないので作り直されない
+      const id = s.phase === "case" ? scenarioId : (s.lastLog?.scenarioId ?? null);
+      if (id === null || !plan) return null;
+      const isPractice = id === 0;
+      const isLastOfDay = !isPractice && s.caseIndex + 1 >= plan.caseIds.length;
+      return (
+        <BoothCase
+          key={`${s.dayIndex}-${id}`}
+          scenarioId={id}
           day={plan.day}
-          indexInDay={scenarioId === 0 ? 0 : s.caseIndex + 1}
+          indexInDay={isPractice ? 0 : s.caseIndex + 1}
           casesInDay={plan.caseIds.length}
           order={order}
           trust={s.trust}
           rules={plan.rules}
-          scrollHint={order <= 1}
+          cards={s.cards}
+          resumeLog={s.phase === "feedback" ? s.lastLog : null}
+          nextLabel={isPractice ? "本番の1件目へ" : isLastOfDay ? "今日の報告へ" : "次の方どうぞ"}
           onDecided={s.recordCase}
-        />
-      );
-    case "feedback": {
-      const log = s.lastLog;
-      if (!log) return null;
-      const c = toCase(scenarioForCase(log.scenarioId));
-      const isLastOfDay = !c.isPractice && plan !== undefined && s.caseIndex + 1 >= plan.caseIds.length;
-      return (
-        <CaseFeedback
-          caseData={c}
-          log={log}
-          trust={s.trust}
-          newCard={log.correct && s.cards.includes(log.scenarioId) && s.cards.indexOf(log.scenarioId) === s.cards.length - 1}
-          nextLabel={c.isPractice ? "本番の1件目へ" : isLastOfDay ? "今日の報告へ" : "次の相談者へ"}
-          onNext={s.nextAfterFeedback}
-          scrollHint={order <= 1}
+          onNext={(ms) => {
+            s.annotateLastLog({ reviewViewMs: ms });
+            s.nextAfterFeedback();
+          }}
         />
       );
     }
@@ -170,18 +163,9 @@ function FlowScreen({
   }
 }
 
-// 案件の前に先輩の一言（あれば）を挟んでから案件画面を出す
-function CaseWithInterlude({
-  scenarioId,
-  day,
-  indexInDay,
-  casesInDay,
-  order,
-  trust,
-  rules,
-  scrollHint,
-  onDecided,
-}: {
+// 窓口の1件。先輩の一言（あれば）は、相談者を呼ぶ前の吹き出しに出す。
+// 判定後からの再開（resumeLog）は最初に描いたときだけ見る（通常の判定で後から値が入っても作り直さない）
+function BoothCase(props: {
   scenarioId: number;
   day: number;
   indexInDay: number;
@@ -189,32 +173,30 @@ function CaseWithInterlude({
   order: number;
   trust: number;
   rules: ReturnType<typeof buildDayPlans>[number]["rules"];
-  scrollHint: boolean;
+  cards: number[];
+  resumeLog: CaseLog | null;
+  nextLabel: string;
   onDecided: (log: CaseLog) => void;
+  onNext: (reviewViewMs: number | null) => void;
 }) {
-  const lines = INTERLUDE[`${day}-${indexInDay}`];
-  const [interlude, setInterlude] = useState<{ done: boolean; skipped: boolean }>({ done: !lines, skipped: false });
-  const caseData = useMemo(() => toCase(scenarioForCase(scenarioId)), [scenarioId]);
-  if (!interlude.done && lines) {
-    return (
-      <main className="h-dvh p-3">
-        <Dialogue lines={lines} onDone={(skipped) => setInterlude({ done: true, skipped })} doneLabel="案件へ" />
-      </main>
-    );
-  }
+  const [resumeLog] = useState(props.resumeLog);
+  const caseData = useMemo(() => toCase(scenarioForCase(props.scenarioId)), [props.scenarioId]);
+  const line = INTERLUDE[`${props.day}-${props.indexInDay}`]?.[0];
   return (
-    <CaseScreen
+    <BoothScreen
       caseData={caseData}
-      day={day}
-      indexInDay={indexInDay}
-      casesInDay={casesInDay}
-      order={order}
-      trust={trust}
-      rules={rules}
-      consultantLine={`「${getPersona(scenarioId).intro}」`}
-      scrollHint={scrollHint}
-      dialogueSkipped={interlude.skipped}
-      onDecided={onDecided}
+      day={props.day}
+      indexInDay={props.indexInDay}
+      casesInDay={props.casesInDay}
+      order={props.order}
+      trust={props.trust}
+      rules={props.rules}
+      cards={props.cards}
+      resumeLog={resumeLog}
+      idleLine={line ? `${SPEAKER_NAME[line.speaker]}：${line.text}` : undefined}
+      nextLabel={props.nextLabel}
+      onDecided={props.onDecided}
+      onNext={props.onNext}
     />
   );
 }
@@ -223,6 +205,7 @@ function CaseWithInterlude({
 function SingleCase({ scenarioId }: { scenarioId: number }) {
   const [log, setLog] = useState<CaseLog | null>(null);
   const [seenLog, setSeenLog] = useState(false);
+  const [trust, setTrust] = useState(INITIAL_TRUST);
   const plan = useMemo(() => {
     const plans = buildDayPlans();
     const found = plans.find((p) => p.caseIds.includes(scenarioId)) ?? plans[0];
@@ -243,12 +226,7 @@ function SingleCase({ scenarioId }: { scenarioId: number }) {
       </main>
     );
   }
-  if (log) {
-    if (!seenLog) {
-      return (
-        <CaseFeedback caseData={caseData} log={log} trust={INITIAL_TRUST + log.scoreDelta} newCard={true} nextLabel="ログを見る" onNext={() => setSeenLog(true)} />
-      );
-    }
+  if (log && seenLog) {
     return (
       <main className="h-dvh overflow-auto p-4">
         <h2 className="font-pixel text-xl font-bold">記録（確認用）</h2>
@@ -265,16 +243,24 @@ function SingleCase({ scenarioId }: { scenarioId: number }) {
     );
   }
   return (
-    <CaseScreen
+    <BoothScreen
       caseData={caseData}
       day={plan.day.day}
-      indexInDay={plan.indexInDay}
+      indexInDay={caseData.isPractice ? 0 : plan.indexInDay}
       casesInDay={plan.day.caseIds.length}
       order={caseData.isPractice ? 0 : plan.indexInDay}
-      trust={INITIAL_TRUST}
+      trust={trust}
       rules={plan.day.rules}
-      consultantLine={`「${getPersona(scenarioId).intro}」`}
-      onDecided={setLog}
+      cards={[]}
+      nextLabel="ログを見る"
+      onDecided={(l) => {
+        setLog(l);
+        setTrust(INITIAL_TRUST + l.scoreDelta);
+      }}
+      onNext={(ms) => {
+        setLog((l) => (l ? { ...l, reviewViewMs: ms } : l));
+        setSeenLog(true);
+      }}
     />
   );
 }

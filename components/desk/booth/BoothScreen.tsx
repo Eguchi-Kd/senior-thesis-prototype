@@ -1,0 +1,761 @@
+"use client";
+
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import type { Case, CaseLog, Confidence, Decision, FieldRef, Mark } from "@/lib/desk/types";
+import type { DayPlan } from "@/lib/desk/days";
+import { caseReducer, finishCase, initialCaseState, visibleComparisons, type CaseState } from "@/lib/desk/caseState";
+import { refKey, refLabel } from "@/lib/desk/fieldRef";
+import { getPersona, reactionFor } from "@/lib/desk/personas";
+import { SCORE_HINT } from "@/lib/desk/scoring";
+import { playSound } from "@/lib/desk/sfx";
+import { asset } from "@/lib/basePath";
+import { Portrait } from "../Portrait";
+import { Paper, type PaperVariant } from "./Paper";
+import { EvidenceBody, HintBody, PhoneBody, ReviewBody, RulebookBody, SlipBody } from "./docs";
+import { InspectOverlay } from "./InspectOverlay";
+import {
+  COUNTER_ORDER,
+  DESK_ONLY,
+  MINI_LABEL,
+  MINI_SCALE,
+  STAMP_BAR_H,
+  STAMP_TAB_W,
+  clampToDesk,
+  defaultSlot,
+  deskLeft,
+  deskWidth,
+  docWidth,
+  paperMaxHeight,
+  stampCenters,
+  underBarSlot,
+  type DocKey,
+  type StageSize,
+} from "./layout";
+
+interface Props {
+  caseData: Case;
+  day: number;
+  /** その日の何件目か（練習は 0）と件数 */
+  indexInDay: number;
+  casesInDay: number;
+  /** 通し番号（練習は 0） */
+  order: number;
+  trust: number;
+  rules: DayPlan["rules"];
+  /** 獲得済みの手口カード（判定前の状態。新規獲得の判定に使う） */
+  cards: number[];
+  /** 再読み込みで判定後から再開したときの、記録済みのログ */
+  resumeLog?: CaseLog | null;
+  /** 相談者を呼ぶ前に吹き出しへ出す一言（先輩の声かけなど。判定のヒントは入れない） */
+  idleLine?: string;
+  /** 判定後に「次」を押したときのボタンの文言 */
+  nextLabel: string;
+  onDecided: (log: CaseLog) => void;
+  /** 次へ（解説メモを読んでいた時間を渡す） */
+  onNext: (reviewViewMs: number | null) => void;
+}
+
+/** 1件の段階：呼ぶ → 入ってくる → 作業 → 返した（反応・指導票・解説） → 去った */
+type Stage = "calling" | "entering" | "working" | "returned" | "done";
+
+interface DocPos {
+  place: "none" | "counter" | "desk";
+  x: number;
+  y: number;
+  z: number;
+}
+
+type Docs = Record<DocKey, DocPos>;
+
+interface Drag {
+  key: DocKey;
+  pointerId: number;
+  offX: number;
+  offY: number;
+  startX: number;
+  startY: number;
+  px: number;
+  py: number;
+  moved: boolean;
+  fromCounter: boolean;
+}
+
+const ALL_KEYS: DocKey[] = ["calendar", "receipt", "poster", "phone", "slip", "rulebook", "hint", "review"];
+const emptyDocs = (): Docs => Object.fromEntries(ALL_KEYS.map((k) => [k, { place: "none", x: 0, y: 0, z: 0 }])) as Docs;
+const MOVE_THRESHOLD = 6;
+
+const VARIANT: Record<DocKey, PaperVariant> = {
+  calendar: "paper",
+  receipt: "paper",
+  poster: "paper",
+  phone: "phone",
+  slip: "slip",
+  rulebook: "rulebook",
+  hint: "sticky",
+  review: "review",
+};
+
+/** 練習の3手順（状態から「いま何をすればよいか」を決める） */
+function practiceStep(s: CaseState, anyOnDesk: boolean): string {
+  if (!anyOnDesk) return "① カウンターの書類を、右の机へ引っぱって出そう（タップでも出せる）";
+  if (s.comparisons.length === 0) return "② 赤い「照合」を押し、2つの項目をタップして「一致」か「不一致」を記録しよう";
+  return "③ 右端の「スタンプ」を出し、相談票に押して確信度に丸、窓口へ返そう";
+}
+
+// 窓口＋机の画面（1件分）。案件の作業と判定後（反応・指導票・解説メモ）を同じ画面で行う
+export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trust, rules, cards, resumeLog = null, idleLine, nextLabel, onDecided, onNext }: Props) {
+  const persona = getPersona(caseData.scenarioId);
+  const [s, dispatch] = useReducer(caseReducer, undefined, () => initialCaseState(Date.now(), caseData.documents[0]?.docId ?? "calendar"));
+  const [stage, setStage] = useState<Stage>(resumeLog ? "done" : "calling");
+  const [docs, setDocs] = useState<Docs>(emptyDocs);
+  const [size, setSize] = useState<StageSize>({ w: 0, h: 0 });
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const [barOpen, setBarOpen] = useState(false);
+  const [pressing, setPressing] = useState<Decision | null>(null);
+  const [inkTilt, setInkTilt] = useState(0);
+  const [toast, setToast] = useState<string | null>(null);
+  const [log, setLog] = useState<CaseLog | null>(resumeLog);
+  const [newCard, setNewCard] = useState(false);
+  const [citation, setCitation] = useState(false);
+  const [present, setPresent] = useState(false);
+  const [portraitShown, setPortraitShown] = useState(false);
+  const [bubble, setBubble] = useState<string>(resumeLog ? "" : (idleLine ?? ""));
+  const reviewShownAt = useRef<number | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const zTop = useRef(10);
+  const dragRef = useRef<Drag | null>(null);
+  // 切り替えボタンの二重押し（タッチ端末のゴーストクリック等）を無視する
+  const lastToggle = useRef<Record<string, number>>({});
+  const debounced = (name: string) => {
+    const t = Date.now();
+    if (t - (lastToggle.current[name] ?? 0) < 350) return true;
+    lastToggle.current[name] = t;
+    return false;
+  };
+
+  const now = () => Date.now();
+  const say = useCallback((msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast((t) => (t === msg ? null : t)), 2200);
+  }, []);
+
+  // 舞台の大きさを測る（書類の位置・幅の基準）
+  useLayoutEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const update = () => setSize({ w: el.clientWidth, h: el.clientHeight });
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // 判定後から再開した場合：解説メモだけを机に出しておく
+  useEffect(() => {
+    if (!resumeLog || size.w === 0) return;
+    setDocs((d) => (d.review.place === "desk" ? d : { ...d, review: { place: "desk", ...defaultSlot("review", size), z: ++zTop.current } }));
+    reviewShownAt.current ??= Date.now();
+  }, [resumeLog, size]);
+
+  const moveDoc = useCallback((key: DocKey, pos: Partial<DocPos>) => {
+    setDocs((d) => ({ ...d, [key]: { ...d[key], ...pos } }));
+  }, []);
+
+  const bringToDesk = useCallback(
+    (key: DocKey, at?: { x: number; y: number }) => {
+      const p = at ?? defaultSlot(key, size);
+      moveDoc(key, { place: "desk", ...clampToDesk(key, p.x, p.y, size), z: ++zTop.current });
+      dispatch({ type: "docEvent", doc: key, action: "toDesk", now: now() });
+      if (key === "rulebook") {
+        dispatch({ type: "openRulebook", now: now() });
+        dispatch({ type: "closeRulebook" });
+      }
+      playSound("slide");
+    },
+    [moveDoc, size],
+  );
+
+  // ---- 1件の流れ ----
+  const call = () => {
+    if (stage !== "calling") return;
+    playSound("speaker");
+    setStage("entering");
+  };
+
+  // 入ってくる → 一言 → 書類がカウンターに置かれる → 作業開始
+  useEffect(() => {
+    if (stage !== "entering") return;
+    const t1 = window.setTimeout(() => {
+      playSound("shutter");
+      setPresent(true);
+      setBubble(persona.intro);
+    }, 350);
+    const placed = COUNTER_ORDER.filter((k) => k !== "rulebook" && (k === "phone" || k === "slip" || caseData.documents.some((d) => d.docId === k)));
+    const timers = placed.map((k, i) =>
+      window.setTimeout(() => {
+        moveDoc(k, { place: "counter" });
+        if (i === 0) playSound("slide");
+      }, 1200 + i * 140),
+    );
+    const t2 = window.setTimeout(
+      () => {
+        moveDoc("rulebook", { place: "counter" });
+        dispatch({ type: "begin", now: now() });
+        setStage("working");
+      },
+      1200 + placed.length * 140 + 100,
+    );
+    return () => [t1, t2, ...timers].forEach((t) => window.clearTimeout(t));
+  }, [stage, persona.intro, caseData.documents, moveDoc]);
+
+  // 相談票を窓口へ返した → 判定確定
+  const finalize = useCallback(() => {
+    const result = finishCase(caseData, s, { day, order, now: now(), portraitShown });
+    setNewCard(result.correct && !cards.includes(caseData.scenarioId));
+    setLog(result);
+    setBarOpen(false);
+    if (s.inspecting) dispatch({ type: "toggleInspect", now: now() });
+    moveDoc("slip", { place: "none" });
+    setStage("returned");
+    onDecided(result);
+  }, [caseData, s, day, order, portraitShown, cards, moveDoc, onDecided]);
+
+  // 返した後：反応 → （不正解なら）指導票の印字 → 解説メモ → 相談者が去る
+  useEffect(() => {
+    if (stage !== "returned" || !log) return;
+    setBubble(reactionFor(caseData.scenarioId, log.outcome));
+    if (!caseData.isPractice) playSound(log.correct ? "correct" : "wrong");
+    const timers = [
+      window.setTimeout(() => {
+        if (!caseData.isPractice && !log.correct) {
+          setCitation(true);
+          playSound("printer");
+        }
+      }, 700),
+      window.setTimeout(() => {
+        setDocs((d) => ({ ...d, review: { place: "desk", ...defaultSlot("review", size), z: ++zTop.current } }));
+        reviewShownAt.current = Date.now();
+        playSound("slide");
+        if (log.correct && newCard) window.setTimeout(() => playSound("card"), 500);
+      }, 1000),
+      window.setTimeout(() => {
+        playSound("shutter");
+        setPresent(false);
+        setBubble("");
+        setStage("done");
+      }, 3400),
+    ];
+    return () => timers.forEach((t) => window.clearTimeout(t));
+    // size は位置計算にだけ使う（変化で演出をやり直さない）
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage, log]);
+
+  const next = () => {
+    if (stage !== "done" || debounced("next")) return;
+    playSound("speaker");
+    onNext(reviewShownAt.current === null ? null : Date.now() - reviewShownAt.current);
+  };
+
+  // ---- 書類のドラッグ ----
+  const toStage = (clientX: number, clientY: number) => {
+    const r = stageRef.current?.getBoundingClientRect();
+    return { x: clientX - (r?.left ?? 0), y: clientY - (r?.top ?? 0) };
+  };
+
+  const startDrag = (key: DocKey, e: ReactPointerEvent, fromCounter: boolean) => {
+    if (stage !== "working" && !(stage === "done" || stage === "returned")) return;
+    if (e.button !== 0 && e.pointerType === "mouse") return;
+    const p = toStage(e.clientX, e.clientY);
+    const d = docs[key];
+    const offX = fromCounter ? 28 : p.x - d.x;
+    const offY = fromCounter ? 16 : p.y - d.y;
+    const dr: Drag = { key, pointerId: e.pointerId, offX, offY, startX: p.x, startY: p.y, px: p.x, py: p.y, moved: false, fromCounter };
+    dragRef.current = dr;
+    setDrag(dr);
+  };
+
+  const endDrag = useCallback(
+    (dr: Drag) => {
+      const dl = deskLeft(size);
+      const key = dr.key;
+      const overWindow = dr.px < dl;
+      if (!dr.moved) {
+        // タップ：カウンター→机へ／机の上→前面へ（スタンプバーが出ていれば相談票はバーの下へ）
+        if (dr.fromCounter) {
+          if (stage === "working") bringToDesk(key);
+          return;
+        }
+        if (key === "slip" && barOpen && s.decision === null) {
+          moveDoc("slip", { ...underBarSlot(size), z: ++zTop.current });
+          dispatch({ type: "docEvent", doc: key, action: "move", now: now() });
+          return;
+        }
+        moveDoc(key, { z: ++zTop.current });
+        dispatch({ type: "docEvent", doc: key, action: "front", now: now() });
+        return;
+      }
+      const x = dr.px - dr.offX;
+      const y = dr.py - dr.offY;
+      if (overWindow) {
+        if (key === "slip") {
+          if (s.decision !== null && s.confidence !== null && stage === "working") {
+            finalize();
+            return;
+          }
+          say(s.decision === null ? "まだ判定のスタンプを押していません" : "確信度に丸を付けてから返してください");
+          if (dr.fromCounter) return;
+          moveDoc(key, { ...clampToDesk(key, dl + 8, y, size), z: ++zTop.current });
+          return;
+        }
+        if (DESK_ONLY.includes(key)) {
+          moveDoc(key, { ...clampToDesk(key, x, y, size), z: ++zTop.current });
+          return;
+        }
+        if (!dr.fromCounter) {
+          moveDoc(key, { place: "counter" });
+          dispatch({ type: "docEvent", doc: key, action: "toCounter", now: now() });
+        }
+        return;
+      }
+      if (dr.fromCounter) {
+        bringToDesk(key, { x, y });
+        return;
+      }
+      moveDoc(key, { ...clampToDesk(key, x, y, size), z: ++zTop.current });
+      dispatch({ type: "docEvent", doc: key, action: "move", now: now() });
+    },
+    [size, stage, barOpen, s.decision, s.confidence, bringToDesk, moveDoc, finalize, say],
+  );
+
+  useEffect(() => {
+    if (!drag) return;
+    const onMove = (e: PointerEvent) => {
+      const cur = dragRef.current;
+      if (!cur || e.pointerId !== cur.pointerId) return;
+      const p = toStage(e.clientX, e.clientY);
+      const moved = cur.moved || Math.hypot(p.x - cur.startX, p.y - cur.startY) > MOVE_THRESHOLD;
+      const upd = { ...cur, px: p.x, py: p.y, moved };
+      dragRef.current = upd;
+      setDrag(upd);
+    };
+    const onUp = (e: PointerEvent) => {
+      const cur = dragRef.current;
+      if (!cur || e.pointerId !== cur.pointerId) return;
+      dragRef.current = null;
+      setDrag(null);
+      endDrag(cur);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+    };
+    // drag の有無だけで張り替える（位置の更新は ref で読む）
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drag !== null, endDrag]);
+
+  // ---- 照合・スタンプ・ヒント ----
+  const onTapField = (ref: FieldRef) => {
+    if (!s.inspecting) return;
+    playSound(s.selected.length >= 1 && !s.selected.some((r) => refKey(r) === refKey(ref)) ? "link" : "tap");
+    dispatch({ type: "toggleField", ref, now: now() });
+  };
+  const onMark = (m: Mark) => {
+    playSound("mark");
+    dispatch({ type: "mark", mark: m, now: now() });
+  };
+  const toggleInspect = () => {
+    if (stage !== "working" || debounced("inspect")) return;
+    playSound("inspect");
+    dispatch({ type: "toggleInspect", now: now() });
+  };
+  const toggleBar = () => {
+    if (stage !== "working" || debounced("bar")) return;
+    playSound("stampBar");
+    setBarOpen((o) => !o);
+  };
+  const pressStamp = (decision: Decision) => {
+    if (stage !== "working" || pressing) return;
+    setPressing(decision);
+    window.setTimeout(() => setPressing(null), 260);
+    if (s.decision !== null) {
+      say("判定のスタンプはもう押してあります");
+      return;
+    }
+    const slip = docs.slip;
+    const w = docWidth("slip", size);
+    const cx = stampCenters(size)[decision];
+    const under = slip.place === "desk" && slip.y <= STAMP_BAR_H + 40 && slip.x <= cx && cx <= slip.x + w;
+    if (!under) {
+      say("相談票をスタンプの下に置いてください（相談票をタップすると下へ動きます）");
+      return;
+    }
+    window.setTimeout(() => {
+      playSound("stamp");
+      setInkTilt(Math.round(Math.random() * 14 - 7));
+      dispatch({ type: "pickDecision", decision });
+    }, 120);
+  };
+  const useHint = () => {
+    if (stage !== "working") return;
+    playSound("hint");
+    dispatch({ type: "openHint", now: now() });
+    dispatch({ type: "closeHint" });
+    moveDoc("hint", { place: "desk", ...defaultSlot("hint", size), z: ++zTop.current });
+  };
+  const onConfidence = (c: Confidence) => {
+    if (s.decision === null) {
+      say("先に判定のスタンプを押してください");
+      return;
+    }
+    dispatch({ type: "pickConfidence", confidence: c });
+  };
+
+  // ---- 描画 ----
+  const selectedKeys = useMemo(() => s.selected.map(refKey), [s.selected]);
+  const history = visibleComparisons(s);
+  const dl = deskLeft(size);
+  const dw = deskWidth(size);
+  const glassH = Math.round(size.h * 0.5);
+  const anyOnDesk = ALL_KEYS.some((k) => docs[k].place === "desk" && k !== "rulebook");
+  const heading = caseData.isPractice ? "練習" : `${day}日目　案件 ${indexInDay}/${casesInDay}`;
+  const expression = stage === "returned" && log && !caseData.isPractice ? (log.correct ? "happy" : "upset") : "neutral";
+
+  const renderBody = (key: DocKey) => {
+    const sel = { selected: s.selected, inspecting: s.inspecting, onTap: onTapField };
+    switch (key) {
+      case "calendar":
+      case "receipt":
+      case "poster": {
+        const doc = caseData.documents.find((d) => d.docId === key);
+        return doc ? <EvidenceBody doc={doc} {...sel} /> : null;
+      }
+      case "phone":
+        return <PhoneBody caseData={caseData} {...sel} />;
+      case "slip":
+        return (
+          <SlipBody
+            persona={persona}
+            isPractice={caseData.isPractice}
+            decision={s.decision}
+            inkTilt={inkTilt}
+            confidence={s.confidence}
+            onConfidence={onConfidence}
+            locked={stage !== "working"}
+          />
+        );
+      case "rulebook":
+        return <RulebookBody rules={rules} />;
+      case "hint":
+        return <HintBody hint={caseData.hint} penalty={SCORE_HINT} />;
+      case "review":
+        return log ? <ReviewBody caseData={caseData} log={log} trust={trust} newCard={newCard} /> : null;
+    }
+  };
+
+  const docTitle = (key: DocKey) => {
+    if (key === "phone") return "相談者のスマホ";
+    if (key === "slip") return "相談票";
+    if (key === "rulebook") return "ルールブック（確認ルール）";
+    return caseData.documents.find((d) => d.docId === key)?.label ?? MINI_LABEL[key];
+  };
+
+  const slipReady = s.decision !== null && s.confidence !== null && stage === "working";
+
+  return (
+    <div className="booth-root relative grid h-dvh grid-rows-[auto_minmax(0,1fr)] overflow-clip bg-[var(--desk-ink)]">
+      {/* 上：ロビーの帯（待合の列）と状態 */}
+      <header
+        className="pixelated relative flex min-h-11 items-center gap-3 px-3 py-1 text-[var(--desk-paper)]"
+        style={{
+          backgroundImage: `linear-gradient(rgba(27,26,33,0.55), rgba(27,26,33,0.7)), url(${asset("/desk/bg/lobby.png")}), url(${asset("/desk/bg/counter.png")})`,
+          backgroundSize: "cover",
+          backgroundPosition: "center 40%",
+        }}
+      >
+        <p className="font-pixel shrink-0 text-base font-bold">{heading}</p>
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          {(caseData.isPractice && stage === "working") || s.inspecting ? (
+            <p className={`font-pixel min-w-0 shrink truncate text-[15px] ${caseData.isPractice ? "font-bold text-[var(--desk-yellow)]" : "text-[var(--desk-paper-shade)]"}`}>
+              {caseData.isPractice && stage === "working" ? practiceStep(s, anyOnDesk) : "照合中：2つの項目をタップして結ぶ"}
+            </p>
+          ) : null}
+          {/* 照合メモ（記録した照合の履歴）。書類に重ならないよう上の帯に並べる */}
+          {stage === "working" && history.length > 0 && (
+            <ul className="flex min-w-0 shrink-[2] gap-1 overflow-x-auto" aria-label="照合メモ">
+              {history.map(({ index, comparison }) => (
+                <li
+                  key={index}
+                  className={`font-pixel flex shrink-0 items-center gap-1 rounded-sm px-1.5 text-[12px] text-white ${comparison.mark === "match" ? "bg-[var(--desk-green)]" : "bg-[var(--desk-red)]"}`}
+                >
+                  {comparison.mark === "match" ? "一致" : "不一致"}
+                  <span className="max-w-28 truncate">
+                    {refLabel(caseData, comparison.a)}⇄{refLabel(caseData, comparison.b)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => dispatch({ type: "removeComparison", index })}
+                    aria-label="この照合を消す"
+                    className="-my-3 min-w-11 px-2 py-3 font-bold"
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        {/* 照合（検査モード）のボタン：書類に重ならないよう上の帯に置く */}
+        <button
+          type="button"
+          onClick={toggleInspect}
+          disabled={stage !== "working"}
+          aria-pressed={s.inspecting}
+          className={`font-pixel flex h-11 shrink-0 items-center justify-center gap-1 rounded-full border-4 border-[var(--desk-ink)] px-4 text-base font-bold text-white disabled:opacity-40 ${
+            s.inspecting ? "bg-[var(--desk-red-dark)] ring-2 ring-[var(--desk-red)]" : "bg-[var(--desk-red)]"
+          }`}
+        >
+          {s.inspecting ? "照合をやめる" : "? 照合"}
+        </button>
+        <p className="font-pixel shrink-0 text-base">
+          信頼度 <span className="text-xl font-bold">{trust}</span>
+        </p>
+      </header>
+
+      {/* 下：窓口（左）と机（右）。書類はこの舞台の座標で動く */}
+      <div ref={stageRef} className="relative min-h-0 select-none">
+        {/* 窓口：ガラス越しの相談者 */}
+        <section className="absolute left-0 top-0 overflow-hidden border-r-4 border-[var(--desk-ink)]" style={{ width: dl, height: glassH }} aria-label="窓口">
+          <div
+            className="pixelated absolute inset-0"
+            style={{
+              backgroundImage: `url(${asset("/desk/bg/booth.png")}), url(${asset("/desk/bg/counter.png")})`,
+              backgroundSize: "cover",
+              backgroundPosition: "center",
+              filter: "brightness(0.75)",
+            }}
+          />
+          <AnimatePresence>
+            {present && (
+              <motion.div
+                key="person"
+                className="absolute bottom-0 left-1/2"
+                initial={{ x: "-180%", opacity: 0 }}
+                animate={{ x: "-50%", opacity: 1 }}
+                exit={{ x: "120%", opacity: 0 }}
+                transition={{ type: "tween", duration: 0.55, ease: "easeOut" }}
+              >
+                <Portrait id={persona.portrait} expression={expression} fallback={persona.name[0]} size={Math.min(140, Math.round(glassH * 0.82))} onShown={() => setPortraitShown(true)} />
+              </motion.div>
+            )}
+          </AnimatePresence>
+          {/* ガラスの反射 */}
+          <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/15 via-transparent to-transparent" />
+          <AnimatePresence mode="wait">
+            {bubble && (
+              <motion.p
+                key={bubble}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                className="font-pixel absolute left-1.5 right-1.5 top-1.5 z-10 rounded-sm border-2 border-[var(--desk-ink)] bg-[var(--desk-paper)] px-2 py-1 text-[14px] leading-snug text-[var(--desk-ink)]"
+              >
+                {bubble}
+              </motion.p>
+            )}
+          </AnimatePresence>
+        </section>
+
+        {/* カウンター：受け取った書類のミニ版・スピーカー・ヒント */}
+        <section
+          className="counter-surface absolute left-0 flex flex-col border-r-4 border-t-4 border-[var(--desk-ink)]"
+          style={{ top: glassH, width: dl, height: size.h - glassH }}
+          aria-label="カウンター"
+        >
+          <div className="flex min-h-0 flex-1 flex-wrap content-start gap-1.5 overflow-hidden p-1.5">
+            {COUNTER_ORDER.filter((k) => docs[k].place === "counter").map((k) => (
+              <motion.button
+                key={k}
+                type="button"
+                initial={{ y: -24, opacity: 0, rotate: -6 }}
+                animate={{ y: 0, opacity: 1, rotate: k === "slip" ? -3 : 2 }}
+                onPointerDown={(e) => startDrag(k, e, true)}
+                className={`font-pixel flex h-11 min-w-11 touch-none items-center rounded-[2px] px-1.5 text-[12px] font-bold shadow-[2px_2px_0_var(--desk-ink)] ${
+                  k === "phone" ? "bg-[#2b2a33] text-[var(--desk-paper)]" : k === "slip" ? "bg-[#e9e3cf] text-[var(--desk-ink)]" : k === "rulebook" ? "bg-[var(--desk-navy)] text-white" : "bg-[var(--desk-paper)] text-[var(--desk-ink)]"
+                }`}
+                aria-label={`${MINI_LABEL[k]}を机へ出す`}
+              >
+                {MINI_LABEL[k]}
+              </motion.button>
+            ))}
+          </div>
+          <div className="flex shrink-0 gap-1 p-1">
+            <button
+              type="button"
+              onClick={stage === "done" ? next : call}
+              disabled={!(stage === "calling" || stage === "done")}
+              className={`font-pixel flex h-11 min-w-0 flex-1 items-center justify-center gap-1 rounded-sm px-1 text-[14px] font-bold ${
+                stage === "calling" || stage === "done" ? "speaker-ready bg-[var(--desk-yellow)] text-[var(--desk-ink)]" : "bg-[var(--desk-slate)] text-[var(--desk-paper-shade)]"
+              }`}
+            >
+              🔊 {stage === "done" ? nextLabel : "次の方どうぞ"}
+            </button>
+            <button
+              type="button"
+              onClick={useHint}
+              disabled={stage !== "working" || s.hintUsed}
+              aria-label="ヒント（先輩のメモ）"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-sm bg-[var(--desk-paper-shade)] disabled:opacity-40"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- ピクセル絵のアイコン */}
+              <img src={asset("/desk/props/bulb.png")} alt="" width={28} height={28} className="pixelated" />
+            </button>
+          </div>
+          {/* 指導票：不正解のとき下から印字されて出てくる */}
+          <AnimatePresence>
+            {citation && log && (
+              <motion.div
+                key="citation"
+                initial={{ y: "100%" }}
+                animate={{ y: "0%" }}
+                transition={{ type: "tween", duration: 1.1, ease: "linear" }}
+                className="citation-slip absolute inset-x-1.5 bottom-12 z-20 p-1.5 text-[var(--desk-ink)]"
+              >
+                <p className="font-pixel text-[13px] font-bold tracking-widest">指導票</p>
+                <p className="text-[13px] leading-snug">
+                  {log.outcome === "miss" ? "見逃し：詐欺の通知を「問題なし」で通した。" : "止めすぎ：本物の通知を「詐欺の疑い」で止めた。"}
+                </p>
+                <p className="font-pixel text-[12px]">信頼度 {log.scoreDelta}</p>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </section>
+
+        {/* 机 */}
+        <section className={`desk-surface absolute top-0 ${s.inspecting ? "is-inspecting" : ""}`} style={{ left: dl, width: dw, height: size.h }} aria-label="机" />
+
+        {/* 机の上の書類 */}
+        {size.w > 0 &&
+          ALL_KEYS.filter((k) => docs[k].place === "desk" && !(drag?.moved && drag.key === k)).map((k) => (
+            <div key={k} className="absolute" style={{ left: docs[k].x, top: docs[k].y, zIndex: docs[k].z }}>
+              <Paper
+                title={docTitle(k)}
+                variant={VARIANT[k]}
+                width={docWidth(k, size)}
+                maxHeight={paperMaxHeight(docs[k].y, size)}
+                inspecting={s.inspecting}
+                onGrab={(e) => startDrag(k, e, false)}
+                footer={
+                  k === "slip" && slipReady ? (
+                    <button type="button" onClick={finalize} className="font-pixel h-11 shrink-0 bg-[var(--desk-navy)] text-[15px] font-bold text-white">
+                      窓口へ返す（または窓口へ引っぱる）
+                    </button>
+                  ) : undefined
+                }
+              >
+                {renderBody(k)}
+              </Paper>
+            </div>
+          ))}
+
+        {/* つかんでいる書類（窓口の上では小さく、机に入ると大きくなる） */}
+        {drag?.moved && (
+          <div
+            className="pointer-events-none absolute"
+            style={{
+              left: drag.px - drag.offX,
+              top: drag.py - drag.offY,
+              zIndex: 200,
+              transform: `scale(${drag.px < dl ? MINI_SCALE : 1}) rotate(${drag.moved ? -1.5 : 0}deg)`,
+              transformOrigin: `${drag.offX}px ${drag.offY}px`,
+              transition: "transform 120ms ease-out",
+              filter: "drop-shadow(6px 8px 0 rgba(0,0,0,0.35))",
+            }}
+          >
+            <Paper
+              title={docTitle(drag.key)}
+              variant={VARIANT[drag.key]}
+              width={docWidth(drag.key, size)}
+              maxHeight={paperMaxHeight(drag.py - drag.offY, size)}
+              inspecting={false}
+              onGrab={() => {}}
+            >
+              {renderBody(drag.key)}
+            </Paper>
+          </div>
+        )}
+
+        {/* スタンプバー：右端のタブで出し入れ */}
+        {size.w > 0 && (
+          <motion.div
+            className="stamp-bar absolute top-0 z-[150] flex"
+            style={{ left: dl, width: dw, height: STAMP_BAR_H }}
+            initial={false}
+            animate={{ x: barOpen ? 0 : dw - STAMP_TAB_W }}
+            transition={{ type: "spring", stiffness: 420, damping: 34 }}
+          >
+            <button
+              type="button"
+              onClick={toggleBar}
+              disabled={stage !== "working"}
+              aria-expanded={barOpen}
+              className="font-pixel flex h-full shrink-0 flex-col items-center justify-center bg-[var(--desk-slate)] text-[13px] font-bold leading-tight text-white disabled:opacity-60"
+              style={{ width: STAMP_TAB_W, writingMode: "vertical-rl" }}
+            >
+              {barOpen ? "▶ しまう" : "◀ スタンプ"}
+            </button>
+            <div className="relative flex-1">
+              {(["report", "ignore"] as Decision[]).map((d) => (
+                <motion.button
+                  key={d}
+                  type="button"
+                  onClick={() => pressStamp(d)}
+                  animate={{ y: pressing === d ? 18 : 0 }}
+                  transition={{ type: "spring", stiffness: 900, damping: 18 }}
+                  className="absolute top-1.5 flex h-[76px] w-28 -translate-x-1/2 flex-col items-center justify-end rounded-sm border-2 border-[var(--desk-ink)] pb-1"
+                  style={{
+                    left: `${d === "report" ? 30 : 70}%`,
+                    background: d === "report" ? "var(--desk-red)" : "var(--desk-blue)",
+                  }}
+                  aria-label={d === "report" ? "詐欺の疑いのスタンプを押す" : "問題なしのスタンプを押す"}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element -- ピクセル絵のスタンプ */}
+                  <img src={asset(`/desk/props/stamp_${d === "report" ? "red" : "blue"}.png`)} alt="" width={40} height={40} className="pixelated absolute -top-1" />
+                  <span className="font-pixel text-[15px] font-bold text-white">{d === "report" ? "詐欺の疑い" : "問題なし"}</span>
+                </motion.button>
+              ))}
+            </div>
+          </motion.div>
+        )}
+
+        {s.inspecting && <InspectOverlay stageRef={stageRef} keys={selectedKeys} onMark={onMark} onClear={() => dispatch({ type: "clearSelection" })} />}
+
+        {/* 呼ぶ前：机の中央に案内 */}
+        {stage === "calling" && (
+          <p className="font-pixel pointer-events-none absolute z-[130] text-center text-lg text-[var(--desk-paper-shade)]" style={{ left: dl, width: dw, top: "42%" }}>
+            窓口が空いています。左下の「🔊 次の方どうぞ」で呼ぶ
+          </p>
+        )}
+
+        <AnimatePresence>
+          {toast && (
+            <motion.p
+              key={toast}
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              className="font-pixel absolute z-[210] rounded-sm border-2 border-[var(--desk-yellow)] bg-[var(--desk-ink)] px-3 py-1.5 text-[14px] text-[var(--desk-yellow)]"
+              style={{ left: dl + 8, right: 8, top: STAMP_BAR_H + 8 }}
+            >
+              {toast}
+            </motion.p>
+          )}
+        </AnimatePresence>
+      </div>
+    </div>
+  );
+}

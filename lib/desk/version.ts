@@ -1,4 +1,6 @@
 // 照合型ゲーム（/desk）の版。問題・採点・ログの取り方に影響する変更で上げる（研究1の CONTENT_VERSION と同じ考え方）
-export const DESK_VERSION = "desk-proto-1";
+// desk-proto-2：窓口＋机の画面（書類のドラッグ・検査モード・相談票への押印）。rtMs の起点を「書類がカウンターに置かれた時刻」、
+// 終点を「相談票を返した時刻」に変更
+export const DESK_VERSION = "desk-proto-2";
 // ログ構造の版（CaseLog / DeskSession のフィールドを足したら上げる）
-export const DESK_SCHEMA_VERSION = 1;
+export const DESK_SCHEMA_VERSION = 2;
