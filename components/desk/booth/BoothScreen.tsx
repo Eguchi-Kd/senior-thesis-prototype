@@ -12,7 +12,7 @@ import { playSound } from "@/lib/desk/sfx";
 import { asset } from "@/lib/basePath";
 import { Portrait } from "../Portrait";
 import { Paper, type PaperVariant } from "./Paper";
-import { EvidenceBody, HintBody, PhoneBody, ReviewBody, RulebookBody, SlipBody } from "./docs";
+import { EvidenceBody, HintBody, Ink, PhoneBody, ReviewBody, RulebookBody, SlipBody } from "./docs";
 import { InspectOverlay } from "./InspectOverlay";
 import { impulseFrom, isResting, materialOf, releaseVelocity, step, tiltFor, type Sample } from "@/lib/desk/physics";
 import {
@@ -116,7 +116,7 @@ const MATERIAL_KIND: Record<DocKey, string> = {
 function practiceStep(s: CaseState, anyOnDesk: boolean): string {
   if (!anyOnDesk) return "① カウンターの書類を、右の机へ引っぱって出そう（タップでも出せる）";
   if (s.comparisons.length === 0) return "② 赤い「照合」を押し、2つの項目をタップして「一致」か「不一致」を記録しよう";
-  return "③ 右端の「スタンプ」を出し、相談票に押して確信度に丸、窓口へ返そう";
+  return "③ 右端の「スタンプ」を出し、スタンプをつかんで相談票の上で離す。確信度に丸を付けて窓口へ返そう";
 }
 
 // 窓口＋机の画面（1件分）。案件の作業と判定後（反応・指導票・解説メモ）を同じ画面で行う
@@ -130,6 +130,10 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
   const [barOpen, setBarOpen] = useState(false);
   const [pressing, setPressing] = useState<Decision | null>(null);
   const [inkTilt, setInkTilt] = useState(0);
+  // インクの位置（相談票の左上からの px）
+  const [inkPos, setInkPos] = useState<{ x: number; y: number } | null>(null);
+  // つかんでいるスタンプ（離すまで指に付いて動く。重いので少し遅れて追従する）
+  const [stampDrag, setStampDrag] = useState<{ decision: Decision; px: number; py: number; moved: boolean; landing: boolean } | null>(null);
   // 押印の直後だけ true。書類を動かして描き直しても、押印のアニメーションを繰り返さない
   const [inkFresh, setInkFresh] = useState(false);
   // 相談票を窓口へ渡している最中の演出（1＝カウンターへ縮む、2＝相談者へ渡って消える）
@@ -506,15 +510,93 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
       say("相談票をスタンプの下に置いてください（相談票をタップすると下へ動きます）");
       return;
     }
-    window.setTimeout(() => {
-      playSound("stamp");
-      setInkTilt(Math.round(Math.random() * 14 - 7));
-      setInkFresh(true);
-      window.setTimeout(() => setInkFresh(false), 450);
-      dispatch({ type: "pickDecision", decision });
-      shake(cx, STAMP_BAR_H);
-    }, 120);
+    window.setTimeout(() => applyStamp(decision, null, cx, STAMP_BAR_H), 120);
   };
+
+  // 相談票にインクを付ける（at は相談票の左上からの位置。null なら押印欄の中央）
+  const applyStamp = (decision: Decision, at: { x: number; y: number } | null, cx: number, cy: number) => {
+    playSound("stamp");
+    setInkTilt(Math.round(Math.random() * 14 - 7));
+    setInkFresh(true);
+    window.setTimeout(() => setInkFresh(false), 450);
+    setInkPos(at ?? inkTargetCenter());
+    dispatch({ type: "pickDecision", decision });
+    shake(cx, cy);
+  };
+
+  /** 押印欄の中央（相談票の左上からの位置） */
+  const inkTargetCenter = () => {
+    const paper = stageRef.current?.querySelector('[data-doc="slip"] .desk-paper');
+    const box = paper?.querySelector("[data-ink-target]");
+    if (!paper || !box) return { x: docWidth("slip", size) / 2, y: 140 };
+    const pr = paper.getBoundingClientRect();
+    const br = box.getBoundingClientRect();
+    return { x: br.left - pr.left + br.width / 2, y: br.top - pr.top + br.height / 2 };
+  };
+
+  // スタンプをつかむ：バーのヘッドから持ち上げ、相談票の上で離すと押される。外で離すとバーへ戻る
+  const startStampDrag = (decision: Decision, e: ReactPointerEvent) => {
+    if (stage !== "working" || !barOpen) return;
+    if (e.button !== 0 && e.pointerType === "mouse") return;
+    e.preventDefault();
+    const p0 = toStage(e.clientX, e.clientY);
+    let cur = { decision, px: p0.x, py: p0.y, moved: false, landing: false };
+    setStampDrag(cur);
+    const pid = e.pointerId;
+    const onMove = (ev: PointerEvent) => {
+      if (ev.pointerId !== pid) return;
+      const q = toStage(ev.clientX, ev.clientY);
+      cur = { ...cur, px: q.x, py: q.y, moved: cur.moved || Math.hypot(q.x - p0.x, q.y - p0.y) > MOVE_THRESHOLD };
+      setStampDrag(cur);
+    };
+    const onUp = (ev: PointerEvent) => {
+      if (ev.pointerId !== pid) return;
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      stampDropRef.current(cur);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+  };
+
+  const stampDrop = (cur: { decision: Decision; px: number; py: number; moved: boolean }) => {
+    // 動かさずに離した＝従来の「押す」（相談票をバーの下に置いてヘッドをタップ）
+    if (!cur.moved) {
+      setStampDrag(null);
+      pressStamp(cur.decision);
+      return;
+    }
+    const paper = stageRef.current?.querySelector('[data-doc="slip"] .desk-paper');
+    const stageBox = stageRef.current?.getBoundingClientRect();
+    const pr = paper?.getBoundingClientRect();
+    const inside =
+      docs.slip.place === "desk" && pr && stageBox
+        ? cur.px >= pr.left - stageBox.left && cur.px <= pr.right - stageBox.left && cur.py >= pr.top - stageBox.top && cur.py <= pr.bottom - stageBox.top
+        : false;
+    if (!inside || !pr || !stageBox) {
+      dispatch({ type: "stampDrop" });
+      if (docs.slip.place !== "desk") say("相談票を机に出してから、スタンプを相談票の上で離してください");
+      setStampDrag(null);
+      return;
+    }
+    if (s.decision !== null) {
+      say("判定のスタンプはもう押してあります");
+      setStampDrag(null);
+      return;
+    }
+    // 着地：ヘッドが下りて「ドン」。インクは離した位置（相談票の左上から）
+    setStampDrag({ ...cur, landing: true });
+    window.setTimeout(() => {
+      applyStamp(cur.decision, { x: cur.px - (pr.left - stageBox.left), y: cur.py - (pr.top - stageBox.top) }, cur.px, cur.py);
+    }, 90);
+    window.setTimeout(() => setStampDrag(null), 320);
+  };
+  const stampDropRef = useRef(stampDrop);
+  useEffect(() => {
+    stampDropRef.current = stampDrop;
+  });
   const useHint = () => {
     if (stage !== "working") return;
     // 2回目以降は、出しておいた先輩のメモを机に出し直すだけ（減点・記録は1回目だけ）
@@ -563,8 +645,6 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
             persona={persona}
             isPractice={caseData.isPractice}
             decision={s.decision}
-            inkTilt={inkTilt}
-            inkFresh={inkFresh}
             confidence={s.confidence}
             onConfidence={onConfidence}
             locked={stage !== "working"}
@@ -786,7 +866,7 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
         {/* 机の上の書類 */}
         {size.w > 0 &&
           ALL_KEYS.filter((k) => docs[k].place === "desk").map((k) => (
-            <div key={k} className="absolute" style={docStyle(k)}>
+            <div key={k} data-doc={k} className="absolute" style={docStyle(k)}>
               <Paper
                 title={docTitle(k)}
                 variant={VARIANT[k]}
@@ -794,6 +874,7 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
                 maxHeight={paperMaxHeight(docs[k].y, size)}
                 inspecting={s.inspecting}
                 onGrab={(e) => startDrag(k, e, false)}
+                overlay={k === "slip" && s.decision !== null && inkPos ? <Ink decision={s.decision} x={inkPos.x} y={inkPos.y} tilt={inkTilt} fresh={inkFresh} /> : undefined}
                 footer={
                   k === "slip" && slipReady ? (
                     <button type="button" onClick={finalize} className="font-pixel h-11 shrink-0 bg-[var(--desk-navy)] text-[15px] font-bold text-white">
@@ -835,8 +916,11 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
                 <button
                   key={d}
                   type="button"
-                  onClick={() => pressStamp(d)}
-                  className="absolute top-0.5 flex h-[88px] w-32 flex-col items-center justify-end"
+                  onPointerDown={(e) => startStampDrag(d, e)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") pressStamp(d);
+                  }}
+                  className={`absolute top-0.5 flex h-[88px] w-32 touch-none flex-col items-center justify-end ${stampDrag?.decision === d && stampDrag.moved ? "opacity-30" : ""}`}
                   style={{
                     left: `${d === "report" ? 30 : 70}%`,
                     // 押すとヘッドが下りて、すぐ戻る
@@ -856,6 +940,24 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
                 </button>
               ))}
             </div>
+          </div>
+        )}
+
+        {/* つかんでいるスタンプ：指に少し遅れて付いてくる（重い）。離すと下りて「ドン」 */}
+        {stampDrag?.moved && (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute z-[260]"
+            style={{
+              left: stampDrag.px,
+              top: stampDrag.py,
+              transform: `translate(-50%, ${stampDrag.landing ? "-62%" : "-100%"}) scale(${stampDrag.landing ? 0.94 : 1.06})`,
+              transition: stampDrag.landing ? "transform 90ms ease-in" : "left 90ms ease-out, top 90ms ease-out, transform 120ms",
+              filter: stampDrag.landing ? "drop-shadow(2px 3px 0 rgba(0,0,0,0.4))" : "drop-shadow(10px 18px 0 rgba(0,0,0,0.35))",
+            }}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element -- ピクセル絵のスタンプヘッド */}
+            <img src={asset(`/desk/props/stamphead_${stampDrag.decision === "report" ? "red" : "blue"}.png`)} alt="" width={112} height={112} className="pixelated max-w-none" />
           </div>
         )}
 

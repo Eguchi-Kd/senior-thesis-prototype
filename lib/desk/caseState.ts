@@ -31,10 +31,18 @@ export interface CaseState {
   inspecting: boolean;
   inspectToggles: number;
   docEvents: { doc: string; action: DocAction; at: number }[];
+  stampDrops: number;
+  memoOpen: boolean;
+  memoOpens: number;
+  memoOpenMs: number;
+  /** 照合メモを開いた時刻（案件開始からの ms）。閉じていれば null */
+  memoOpenedAt: number | null;
 }
 
 export type CaseAction =
   | { type: "begin"; now: number }
+  | { type: "stampDrop" }
+  | { type: "toggleMemo"; now: number }
   | { type: "toggleInspect"; now: number }
   | { type: "docEvent"; doc: string; action: DocAction; now: number }
   | { type: "openDoc"; docId: DocId; now: number }
@@ -72,6 +80,11 @@ export function initialCaseState(now: number, firstDoc: DocId = "calendar", dial
     inspecting: false,
     inspectToggles: 0,
     docEvents: [],
+    stampDrops: 0,
+    memoOpen: false,
+    memoOpens: 0,
+    memoOpenMs: 0,
+    memoOpenedAt: null,
   };
 }
 
@@ -107,6 +120,13 @@ export function caseReducer(s: CaseState, a: CaseAction): CaseState {
     case "begin":
       // 書類がカウンターに置かれた時刻を案件の開始にする（desk-proto-2 の rtMs の起点）
       return { ...s, openedAt: a.now, docTabViews: [], docEvents: [] };
+    case "stampDrop":
+      return { ...s, stampDrops: s.stampDrops + 1 };
+    case "toggleMemo": {
+      const at = since(s, a.now);
+      if (s.memoOpen) return { ...s, memoOpen: false, memoOpenMs: s.memoOpenMs + (at - (s.memoOpenedAt ?? at)), memoOpenedAt: null };
+      return { ...s, memoOpen: true, memoOpens: s.memoOpens + 1, memoOpenedAt: at };
+    }
     case "toggleInspect":
       // 検査モードを抜けるときは選択を外す（記録済みの照合は残る）
       return { ...s, inspecting: !s.inspecting, inspectToggles: s.inspectToggles + 1, selected: s.inspecting ? [] : s.selected };
@@ -198,6 +218,10 @@ export function finishCase(c: Case, s: CaseState, ctx: FinishContext): CaseLog {
     inspectToggles: s.inspectToggles,
     docEvents: s.docEvents,
     reviewViewMs: null,
+    stampDrops: s.stampDrops,
+    memoOpens: s.memoOpens,
+    // 開いたまま判定した場合は、判定の時刻までを数える
+    memoOpenMs: s.memoOpenMs + (s.memoOpen && s.memoOpenedAt !== null ? Math.max(0, since(s, ctx.now) - s.memoOpenedAt) : 0),
     scoreDelta: practice ? 0 : score.delta,
     dialogueSkipped: s.dialogueSkipped,
     portraitShown: ctx.portraitShown,

@@ -141,6 +141,11 @@ export interface CaseLog {
   docEvents: { doc: string; action: DocAction; at: number }[];
   /** 判定後の解説メモを表示していた時間（ms）。次の相談者を呼んだ時点で確定（desk-proto-2〜） */
   reviewViewMs: number | null;
+  /** スタンプをつかんで相談票の外で離した回数（desk-proto-3〜） */
+  stampDrops: number;
+  /** 照合メモを開いた回数と、開いていた合計時間（ms）（desk-proto-3〜） */
+  memoOpens: number;
+  memoOpenMs: number;
   /** この案件での信頼度の増減 */
   scoreDelta: number;
   /** 案件中の会話をスキップしたか */

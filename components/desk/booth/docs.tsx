@@ -76,13 +76,26 @@ export function PhoneBody({ caseData, selected, inspecting, onTap }: { caseData:
 
 const CONF_LABEL = ["全くわからない", "あまり自信なし", "やや自信あり", "かなり自信あり", "完全に自信あり"];
 
+/** 押印のインク（相談票の上の、離した位置に付く） */
+export function Ink({ decision, x, y, tilt, fresh }: { decision: Decision; x: number; y: number; tilt: number; fresh: boolean }) {
+  const color = decision === "report" ? "var(--desk-red)" : "var(--desk-blue)";
+  return (
+    <span className="absolute" style={{ left: x, top: y, transform: "translate(-50%, -50%)" }}>
+      <span
+        className={`font-pixel block whitespace-nowrap rounded-md border-4 px-3 py-0.5 text-xl font-bold opacity-90 ${fresh ? "ink-stamp" : ""}`}
+        style={{ color, borderColor: color, transform: `rotate(${tilt}deg)` }}
+      >
+        {decision === "report" ? "詐欺の疑い" : "問題なし"}
+      </span>
+    </span>
+  );
+}
+
 /** 相談票：相談者名と相談内容（証拠ではない）・判定の押印欄・確信度欄 */
 export function SlipBody({
   persona,
   isPractice,
   decision,
-  inkTilt,
-  inkFresh,
   confidence,
   onConfidence,
   locked,
@@ -90,9 +103,6 @@ export function SlipBody({
   persona: Persona;
   isPractice: boolean;
   decision: Decision | null;
-  inkTilt: number;
-  /** 押した直後だけ true（押印のアニメーションは初めて押したときだけ再生する） */
-  inkFresh: boolean;
   confidence: Confidence | null;
   onConfidence: (c: Confidence) => void;
   locked: boolean;
@@ -106,22 +116,9 @@ export function SlipBody({
       <p className="text-[14px] leading-snug">
         <span className="font-pixel text-[13px] text-[var(--desk-slate)]">相談内容　</span>「{persona.intro}」
       </p>
-      {/* 押印欄：スタンプバーの下に置いて押すとインクが付く */}
-      <div className="relative flex h-14 items-center justify-center rounded-sm border-2 border-dashed border-[var(--desk-ash)]">
-        {decision === null ? (
-          <span className="font-pixel text-[13px] text-[var(--desk-slate)]">判定印（スタンプの下に置いて押す）</span>
-        ) : (
-          <span
-            className={`font-pixel rounded-md border-4 px-3 py-0.5 text-xl font-bold opacity-90 ${inkFresh ? "ink-stamp" : ""}`}
-            style={{
-              color: decision === "report" ? "var(--desk-red)" : "var(--desk-blue)",
-              borderColor: decision === "report" ? "var(--desk-red)" : "var(--desk-blue)",
-              transform: `rotate(${inkTilt}deg)`,
-            }}
-          >
-            {decision === "report" ? "詐欺の疑い" : "問題なし"}
-          </span>
-        )}
+      {/* 押印欄：スタンプをつかんでここ（相談票の上）で離すと押される。インクは離した位置に付く（Paper の overlay） */}
+      <div data-ink-target className="relative flex h-14 items-center justify-center rounded-sm border-2 border-dashed border-[var(--desk-ash)]">
+        <span className="font-pixel text-[13px] text-[var(--desk-slate)]">{decision === null ? "判定印（スタンプをつかんでここへ）" : ""}</span>
       </div>
       <div>
         <p className="font-pixel text-[13px] text-[var(--desk-slate)]">確信度：{confidence !== null ? CONF_LABEL[confidence - 1] : "丸を付ける"}</p>

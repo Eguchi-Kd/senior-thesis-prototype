@@ -17,6 +17,8 @@ interface Props {
   children: ReactNode;
   /** 本文の下に固定で出すもの（相談票の「返す」など） */
   footer?: ReactNode;
+  /** 紙の上に重ねるもの（押印のインクなど）。紙の外にはみ出した分は見えない */
+  overlay?: ReactNode;
 }
 
 const STYLE: Record<PaperVariant, { paper: string; band: string; text: string }> = {
@@ -29,11 +31,11 @@ const STYLE: Record<PaperVariant, { paper: string; band: string; text: string }>
 };
 
 // 机の上の紙1枚の外枠（タイトル帯＝つかむ場所、本文＝スクロール）。位置と重なり順は親（Desk）が決める
-export function Paper({ title, variant = "paper", width, maxHeight, onGrab, inspecting, children, footer }: Props) {
+export function Paper({ title, variant = "paper", width, maxHeight, onGrab, inspecting, children, footer, overlay }: Props) {
   const st = STYLE[variant];
   return (
     <div
-      className={`desk-paper flex flex-col overflow-hidden ${st.paper} ${variant === "phone" ? "rounded-xl border-4 border-[var(--desk-ink)]" : "rounded-[2px]"}`}
+      className={`desk-paper relative flex flex-col overflow-hidden ${st.paper} ${variant === "phone" ? "rounded-xl border-4 border-[var(--desk-ink)]" : "rounded-[2px]"}`}
       style={{ width, maxHeight }}
     >
       <div
@@ -57,6 +59,7 @@ export function Paper({ title, variant = "paper", width, maxHeight, onGrab, insp
         {children}
       </div>
       {footer}
+      {overlay && <div className="pointer-events-none absolute inset-0">{overlay}</div>}
     </div>
   );
 }
