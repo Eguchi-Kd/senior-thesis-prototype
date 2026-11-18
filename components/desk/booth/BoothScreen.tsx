@@ -779,20 +779,25 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
           style={{ top: glassH, width: dl, height: size.h - glassH }}
           aria-label="カウンター"
         >
-          <div className="flex min-h-0 flex-1 flex-wrap content-start gap-1.5 overflow-hidden p-1.5">
-            {COUNTER_ORDER.filter((k) => docs[k].place === "counter").map((k) => (
+          <div className="scroll-contain flex min-h-0 flex-1 flex-wrap content-start gap-1 overflow-y-auto p-1">
+            {COUNTER_ORDER.filter((k) => docs[k].place === "counter").map((k, i) => (
+              // カウンターのミニ：PixelLab のイラスト＋小さな名前。置かれるとき少し回転して落ちる
               <motion.button
                 key={k}
                 type="button"
-                initial={{ y: -24, opacity: 0, rotate: -6 }}
-                animate={{ y: 0, opacity: 1, rotate: k === "slip" ? -3 : 2 }}
+                initial={{ y: -22, opacity: 0, rotate: -8 }}
+                animate={{ y: 0, opacity: 1, rotate: [-3, 2, -2, 3, -1, 2, -3, 1, 2][i % 9] }}
+                transition={{ type: "spring", stiffness: 420, damping: 18 }}
                 onPointerDown={(e) => startDrag(k, e, true)}
-                className={`font-pixel flex h-11 min-w-11 touch-none items-center rounded-[2px] px-1.5 text-[12px] font-bold shadow-[2px_2px_0_var(--desk-ink)] ${
-                  k === "phone" ? "bg-[#2b2a33] text-[var(--desk-paper)]" : k === "slip" ? "bg-[#e9e3cf] text-[var(--desk-ink)]" : k === "rulebook" ? "bg-[var(--desk-navy)] text-white" : "bg-[var(--desk-paper)] text-[var(--desk-ink)]"
-                }`}
+                className="flex h-14 w-12 touch-none flex-col items-center justify-start overflow-visible"
                 aria-label={`${MINI_LABEL[k]}を机へ出す`}
+                title={MINI_LABEL[k]}
               >
-                {MINI_LABEL[k]}
+                {/* eslint-disable-next-line @next/next/no-img-element -- ピクセル絵のミニ（PixelLab） */}
+                <img src={asset(`/desk/minis/${k}.png`)} alt="" width={56} height={56} className="pixelated pointer-events-none -my-2 max-w-none drop-shadow-[2px_2px_0_rgba(0,0,0,0.45)]" draggable={false} />
+                <span className="font-pixel pointer-events-none whitespace-nowrap text-center text-[10px] font-bold leading-tight tracking-tighter text-[var(--desk-paper)] [text-shadow:1px_1px_0_var(--desk-ink)]">
+                  {MINI_LABEL[k]}
+                </span>
               </motion.button>
             ))}
           </div>

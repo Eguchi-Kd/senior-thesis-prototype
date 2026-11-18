@@ -3,7 +3,7 @@
   "palette": "palette.json",
   "generated_on": "2026-11-18",
   "plan": "Pixel Apprentice（Tier 1）",
-  "total_generations": 154,
+  "total_generations": 199,
   "not_generated": [
     {
       "what": "UI枠の9スライス",
@@ -357,6 +357,114 @@
       "generations": 5,
       "generated_on": "2026-11-18",
       "role": "スタンプバーの「問題なし」ヘッド"
+    },
+    {
+      "path": "public/desk/minis/calendar.png",
+      "tool": "create_image_pro_flash",
+      "size": "48x48",
+      "job_id": "37cfb1ec-9a0b-4663-9811-8220d7203a71",
+      "image_id": "cc4d1f13-3106-5dc4-b0b6-e69cbf446dee",
+      "prompt": "pixel art small icon, a wall calendar page with a red ring binding and a grid of days, slightly tilted, dark outline, no readable text, transparent background",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 5,
+      "generated_on": "2026-11-19",
+      "role": "カウンターのミニ"
+    },
+    {
+      "path": "public/desk/minis/receipt.png",
+      "tool": "create_image_pro_flash",
+      "size": "48x48",
+      "job_id": "ab37e723-7a4a-4676-b023-6eba4e0f975c",
+      "image_id": "49c798d5-5432-5c9a-be2a-bd9581ac2a32",
+      "prompt": "pixel art small icon, a small handwritten memo note paper with a few scribbled lines and a paper clip, slightly tilted, dark outline, no readable text, transparent background",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 5,
+      "generated_on": "2026-11-19",
+      "role": "カウンターのミニ"
+    },
+    {
+      "path": "public/desk/minis/poster.png",
+      "tool": "create_image_pro_flash",
+      "size": "48x48",
+      "job_id": "1c20b786-0600-4d14-b17a-763512734ab6",
+      "image_id": "d64ce7e8-cc99-50e2-876a-54b07a334a45",
+      "prompt": "pixel art small icon, a rolled-out event poster with a simple colorful picture and a pushpin at the top, dark outline, no readable text, transparent background",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 5,
+      "generated_on": "2026-11-19",
+      "role": "カウンターのミニ"
+    },
+    {
+      "path": "public/desk/minis/phone.png",
+      "tool": "create_image_pro_flash",
+      "size": "48x48",
+      "job_id": "b9c99584-5855-44de-b568-6c827d182238",
+      "image_id": "78edcaf8-4e6b-57ad-b557-565d63bcce18",
+      "prompt": "pixel art small icon, a modern smartphone lying slightly tilted with a glowing screen showing a notification banner, dark outline, no readable text, transparent background",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 5,
+      "generated_on": "2026-11-19",
+      "role": "カウンターのミニ"
+    },
+    {
+      "path": "public/desk/minis/slip.png",
+      "tool": "create_image_pro_flash",
+      "size": "48x48",
+      "job_id": "799e402d-f3f0-444c-ba11-e060c66d3c64",
+      "image_id": "f972f4af-bf39-590c-81d1-9b9bb411f99e",
+      "prompt": "pixel art small icon, an official consultation form sheet with a brown header band, a few blank lines and an empty dashed box for a stamp, dark outline, no readable text, transparent background",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 5,
+      "generated_on": "2026-11-19",
+      "role": "カウンターのミニ"
+    },
+    {
+      "path": "public/desk/minis/rulebook.png",
+      "tool": "create_image_pro_flash",
+      "size": "48x48",
+      "job_id": "0662f443-b919-4775-8415-ffec4b5d4f57",
+      "image_id": "bb6d745c-2a13-5875-bfdc-0c9e7a622bdf",
+      "prompt": "pixel art small icon, a thick navy blue hardcover manual book with colored index tabs sticking out of the pages, dark outline, no readable text, transparent background",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 5,
+      "generated_on": "2026-11-19",
+      "role": "カウンターのミニ"
+    },
+    {
+      "path": "public/desk/minis/bulletin.png",
+      "tool": "create_image_pro_flash",
+      "size": "48x48",
+      "job_id": "cd4ca252-77a7-461e-91ec-888bd541f439",
+      "image_id": "970ad2ef-ad68-5dfe-904d-6e02f579a5c3",
+      "prompt": "pixel art small icon, a folded office newsletter newspaper with a bold headline bar and columns, dark outline, no readable text, transparent background",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 5,
+      "generated_on": "2026-11-19",
+      "role": "カウンターのミニ"
+    },
+    {
+      "path": "public/desk/minis/hint.png",
+      "tool": "create_image_pro_flash",
+      "size": "48x48",
+      "job_id": "7921691f-f55a-4f59-b78f-c44f16d9cd04",
+      "image_id": "81bfdbda-356c-5b2a-96d1-5d263f94ede3",
+      "prompt": "pixel art small icon, a yellow square sticky note with a small hand-drawn light bulb doodle, corner slightly curled, dark outline, no readable text, transparent background",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 5,
+      "generated_on": "2026-11-19",
+      "role": "カウンターのミニ"
+    },
+    {
+      "path": "public/desk/minis/review.png",
+      "tool": "create_image_pro_flash",
+      "size": "48x48",
+      "job_id": "465f0fa0-cbb3-491e-8225-14767c9b0bae",
+      "image_id": "1322d3f4-df25-5a81-8b33-1d8ad71d2d3d",
+      "prompt": "pixel art small icon, a green-headed explanation memo sheet with a check mark and a few lines, dark outline, no readable text, transparent background",
+      "palette": "palette.json の20色（Desk Office 20）",
+      "generations": 5,
+      "generated_on": "2026-11-19",
+      "role": "カウンターのミニ"
     }
   ]
 }
