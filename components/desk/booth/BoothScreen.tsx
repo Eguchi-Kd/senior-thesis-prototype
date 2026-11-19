@@ -12,7 +12,7 @@ import { asset } from "@/lib/basePath";
 import type { PaperVariant } from "./Paper";
 import { DeskDoc, type DocPos } from "./DeskDoc";
 import { BulletinBody, EvidenceBody, HintBody, Ink, PhoneBody, ReviewBody, SlipBody } from "./docs";
-import { Entrant, REVEAL_MS, SpeechStack, typingMs, WALK_MS, type EntrantPhase } from "./Entrant";
+import { Entrant, REVEAL_MS, SILL_RATIO, SpeechStack, typingMs, WALK_MS, type EntrantPhase } from "./Entrant";
 import { InspectOverlay } from "./InspectOverlay";
 import { MemoPanel } from "./MemoPanel";
 import { impulseFrom, isResting, materialOf, releaseVelocity, step, tiltFor, type Sample } from "@/lib/desk/physics";
@@ -796,7 +796,6 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
               backgroundImage: `url(${asset("/desk/bg/booth.png")}), url(${asset("/desk/bg/counter.png")})`,
               backgroundSize: "cover",
               backgroundPosition: "center",
-              filter: "brightness(0.75)",
             }}
           />
           <Entrant
@@ -805,8 +804,11 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
             fallback={persona.name[0]}
             phase={entrant}
             glassH={glassH}
+            sillH={Math.round(glassH * SILL_RATIO)}
             onShown={() => setPortraitShown(true)}
           />
+          {/* 窓枠：相談者より手前。胸の切れ目をこの裏に隠す */}
+          <div aria-hidden className="booth-sill pointer-events-none absolute inset-x-0 bottom-0" style={{ height: Math.round(glassH * SILL_RATIO) }} />
           {/* ガラスの反射 */}
           <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/15 via-transparent to-transparent" />
           <SpeechStack lines={lines} />

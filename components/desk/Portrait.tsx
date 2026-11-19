@@ -17,6 +17,41 @@ interface Props {
   onShown?: () => void;
   /** 枠・背景なしで透過画像だけを描く（窓口のガラス越しの相談者） */
   bare?: boolean;
+  /** bare のとき、人物が描かれている最下行（画像の高さに対する割合 0〜1）を知らせる */
+  onMeasure?: (bottom: number) => void;
+}
+
+/** 画像ごとの「透明でない最下行」の割合（読み込むたびに測らないよう覚えておく） */
+const opaqueBottomCache = new Map<string, number>();
+
+/** 画像の透明でない最下行を、画像の高さに対する割合で返す。測れなければ null */
+function measureOpaqueBottom(img: HTMLImageElement): number | null {
+  const cached = opaqueBottomCache.get(img.src);
+  if (cached !== undefined) return cached;
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
+  if (!w || !h) return null;
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0);
+    const data = ctx.getImageData(0, 0, w, h).data;
+    for (let y = h - 1; y >= 0; y--) {
+      for (let x = 0; x < w; x++) {
+        if (data[(y * w + x) * 4 + 3] > 0) {
+          const frac = (y + 1) / h;
+          opaqueBottomCache.set(img.src, frac);
+          return frac;
+        }
+      }
+    }
+  } catch {
+    // 画像を読めない環境（別オリジンなど）では測らない。呼び出し側が固定値を使う
+  }
+  return null;
 }
 
 /** 試す画像の順番：表情差分 → 通常 → 代替表示 */
@@ -26,7 +61,7 @@ function candidates(id: string, expression: Expression): string[] {
 }
 
 // 人物の顔。96×96 の原寸を整数倍で拡大したピクセル絵。読み込めなければ枠と1文字で代替する
-export function Portrait({ id, expression = "neutral", fallback, size = 64, onShown, bare = false }: Props) {
+export function Portrait({ id, expression = "neutral", fallback, size = 64, onShown, bare = false, onMeasure }: Props) {
   const list = candidates(id, expression);
   const key = `${id}:${expression}`;
   const [state, setState] = useState({ key, index: 0 });
@@ -48,7 +83,11 @@ export function Portrait({ id, expression = "neutral", fallback, size = 64, onSh
         style={{ width: size, height: size, maxWidth: "none" }}
         className="pixelated select-none"
         draggable={false}
-        onLoad={onShown}
+        onLoad={(e) => {
+          onShown?.();
+          const frac = measureOpaqueBottom(e.currentTarget);
+          if (frac !== null) onMeasure?.(frac);
+        }}
         onError={() => setState({ key, index: index + 1 })}
       />
     );

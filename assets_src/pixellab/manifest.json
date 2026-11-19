@@ -3,7 +3,7 @@
   "palette": "palette.json",
   "generated_on": "2026-11-18",
   "plan": "Pixel Apprentice（Tier 1）",
-  "total_generations": 199,
+  "total_generations": 220,
   "not_generated": [
     {
       "what": "UI枠の9スライス",
@@ -67,12 +67,15 @@
       "path": "public/desk/portraits/suzuki.png",
       "tool": "create_image_pro_flash",
       "size": "96x96",
-      "job_id": "79537970-5638-4156-b46b-392af8979b89",
-      "image_id": "503c452e-b896-5c56-badf-6c354bc74f9d",
-      "prompt": "pixel art bust portrait, front view, head and shoulders, elderly Japanese woman around 70, short gray permed hair, beige cardigan, neutral expression, transparent background",
+      "job_id": "333a0795-a764-4e15-9f2f-2aebe8a351e0",
+      "image_id": "60b26cfc-41dc-5559-a6c4-247e9155c42d",
+      "prompt": "pixel art bust portrait, front view, head and shoulders, kind elderly Japanese grandmother in her late 70s, white hair tied up in a neat round bun on top of her head, smooth clean face without spots or wrinkles, gentle calm neutral expression, beige cardigan over a light blouse, clean dark outline, simple shading, transparent background",
       "palette": "palette.json の20色（Desk Office 20）",
       "generations": 5,
-      "style_image": "16d3c6e4-2c62-50f7-a924-319dede2e458"
+      "style_image": "16d3c6e4-2c62-50f7-a924-319dede2e458",
+      "generated_on": "2026-11-19",
+      "role": "鈴木さん（改善計画3 要望8：シミ・しわ無し、白髪のお団子）",
+      "replaces": "assets_src/pixellab/old/suzuki_v1.png"
     },
     {
       "path": "public/desk/portraits/takahashi.png",
@@ -159,25 +162,29 @@
       "path": "public/desk/portraits/suzuki_happy.png",
       "tool": "edit_image_pro_flash",
       "size": "96x96",
-      "job_id": "fba01dbd-c63a-4364-a5d5-9a9264a8fbf2",
-      "image_id": null,
-      "prompt": "same person, relieved grateful smile, eyes slightly closed, keep outfit and pose identical",
+      "job_id": "d9177848-ce54-4f1b-8506-871c71794ebb",
+      "image_id": "b7b864c9-6e88-5efa-b3be-56a9e7103ddb",
+      "prompt": "same person, relieved grateful smile, eyes slightly closed, keep hair bun, outfit and pose identical",
       "palette": "palette.json の20色（Desk Office 20）",
       "generations": 5,
-      "source_image_id": "503c452e-b896-5c56-badf-6c354bc74f9d",
-      "use_color_palette_correction": true
+      "source_image_id": "60b26cfc-41dc-5559-a6c4-247e9155c42d",
+      "use_color_palette_correction": true,
+      "generated_on": "2026-11-19",
+      "replaces": "assets_src/pixellab/old/suzuki_happy_v1.png"
     },
     {
       "path": "public/desk/portraits/suzuki_upset.png",
       "tool": "edit_image_pro_flash",
       "size": "96x96",
-      "job_id": "fded0261-5ce2-4692-88ff-3d1c7cbad40a",
-      "image_id": null,
-      "prompt": "same person, upset troubled frown, eyebrows lowered, keep outfit and pose identical",
+      "job_id": "fdc39633-d0d0-4d98-9439-8ade7232fdf4",
+      "image_id": "9b61a027-5261-50a2-a303-2c462a2e7854",
+      "prompt": "same person, upset troubled frown, eyebrows lowered, keep hair bun, outfit and pose identical",
       "palette": "palette.json の20色（Desk Office 20）",
       "generations": 5,
-      "source_image_id": "503c452e-b896-5c56-badf-6c354bc74f9d",
-      "use_color_palette_correction": true
+      "source_image_id": "60b26cfc-41dc-5559-a6c4-247e9155c42d",
+      "use_color_palette_correction": true,
+      "generated_on": "2026-11-19",
+      "replaces": "assets_src/pixellab/old/suzuki_upset_v1.png"
     },
     {
       "path": "public/desk/portraits/takahashi_happy.png",
@@ -324,15 +331,16 @@
       "path": "public/desk/bg/booth.png",
       "tool": "create_image_pro_flash",
       "size": "128x128",
-      "job_id": "33cd5771-abf8-4d32-8974-a4da154a5711",
-      "image_id": "8bc0ea6c-1a53-5b59-8081-381f6abe7c91",
-      "prompt": "pixel art background seen from inside a service counter booth looking out through a glass window: a plain dim waiting room wall behind the glass, a small wall clock without numbers, soft shadows, empty space in the center for a person, muted low-saturation colors, no text, no people",
+      "job_id": "ccb97811-da25-4938-9438-53f63f15abf9",
+      "image_id": "8e4c1fef-48ee-5662-96c8-9818e75d18f9",
+      "prompt": "pixel art background seen from inside a service counter booth looking out through a glass window into a bright consultation room: warm sunlight streaming in through a large window on the left, diagonal soft light beams across a light cream wall, a potted green plant, a simple round wall clock without numbers, bright cheerful daytime atmosphere, empty plain wall in the center for a person to stand, no text, no people",
       "palette": "palette.json の20色（Desk Office 20）",
       "generations": 6,
       "style_image": "16d3c6e4-2c62-50f7-a924-319dede2e458",
       "no_background": false,
-      "generated_on": "2026-11-18",
-      "role": "窓口のガラス越しの背景"
+      "generated_on": "2026-11-19",
+      "role": "窓口のガラス越しの背景（改善計画3 要望5：日差しの入る明るい部屋）",
+      "replaces": "assets_src/pixellab/old/booth_dark.png"
     },
     {
       "path": "public/desk/props/stamphead_red.png",
@@ -467,5 +475,6 @@
       "generated_on": "2026-11-19",
       "role": "カウンターのミニ"
     }
-  ]
+  ],
+  "regenerated_on": "2026-11-19（改善計画3：booth.png と suzuki の3枚を作り直し、旧画像は old/ に退避）"
 }

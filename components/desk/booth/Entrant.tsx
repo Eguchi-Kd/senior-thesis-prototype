@@ -9,6 +9,10 @@ export type EntrantPhase = "hidden" | "walkIn" | "reveal" | "idle" | "walkOut";
 /** 歩いてくる時間（参考動画：約0.8秒）と、色が付く時間（約0.2秒） */
 export const WALK_MS = 800;
 export const REVEAL_MS = 200;
+/** 人物の最下行を窓枠の裏に隠す深さ（px） */
+const SILL_HIDE_PX = 8;
+/** 窓枠の高さ（ガラスの高さに対する割合） */
+export const SILL_RATIO = 0.12;
 
 interface Props {
   portraitId: string;
@@ -17,20 +21,26 @@ interface Props {
   phase: EntrantPhase;
   /** ガラス部分の高さ（相談者の大きさの基準） */
   glassH: number;
+  /** ガラスの下端の窓枠の高さ。人物の最下行（胸の切れ目）をこの裏に隠す */
+  sillH: number;
   onShown?: () => void;
 }
 
 // ガラス越しの相談者（参考動画 docs/登場シーン.mp4 に合わせる）。枠・背景なしの透過画像を大きく置き、下端はカウンターで切れる。
 // 歩く間は黒いシルエットで上下に揺れ、止まると約0.2秒で本来の色になる。待っている間はわずかに上下（呼吸）
-export function Entrant({ portraitId, expression, fallback, phase, glassH, onShown }: Props) {
+export function Entrant({ portraitId, expression, fallback, phase, glassH, sillH, onShown }: Props) {
+  // 人物が描かれている最下行（画像の高さに対する割合）。画像を読み込んだ時に測る（Portrait の onMeasure）
+  const [opaqueBottom, setOpaqueBottom] = useState<number | null>(null);
   if (phase === "hidden") return null;
   // 96×96 の絵の中で人物は下寄りの約6割。ガラスの高さの約1.25倍で描き、頭が吹き出しの下に来るようにする
   const size = Math.round(glassH * 1.25);
+  // 人物の最下行が窓枠の上端から SILL_HIDE_PX だけ下（窓枠の裏）に来るように置く。測れなければ従来の固定値
+  const bottom = opaqueBottom === null ? -Math.round(size * 0.06) : Math.round(sillH - SILL_HIDE_PX - (1 - opaqueBottom) * size);
   const dark = phase === "walkIn" || phase === "walkOut";
   return (
     <div
       className={`entrant absolute left-1/2 ${phase === "walkIn" ? "entrant-walkin" : phase === "walkOut" ? "entrant-walkout" : ""}`}
-      style={{ bottom: -Math.round(size * 0.06), width: size, height: size, transform: "translateX(-50%)" }}
+      style={{ bottom, width: size, height: size, transform: "translateX(-50%)" }}
     >
       <div
         className={phase === "walkIn" || phase === "walkOut" ? "entrant-bob" : phase === "idle" ? "entrant-breathe" : ""}
@@ -42,7 +52,7 @@ export function Entrant({ portraitId, expression, fallback, phase, glassH, onSho
           transition: `filter ${REVEAL_MS}ms steps(3, end)`,
         }}
       >
-        <Portrait id={portraitId} expression={expression} fallback={fallback} size={size} bare onShown={onShown} />
+        <Portrait id={portraitId} expression={expression} fallback={fallback} size={size} bare onShown={onShown} onMeasure={setOpaqueBottom} />
       </div>
     </div>
   );
