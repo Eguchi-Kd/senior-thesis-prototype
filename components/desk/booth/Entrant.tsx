@@ -26,8 +26,8 @@ const FAR_SCALE = 0.82;
  */
 const WALK_SHEET = "/desk/walk/walk_east.png";
 const WALK_FRAMES = 6;
-/** 1コマの表示時間（ms） */
-const WALK_FRAME_MS = 100;
+/** 1コマの表示時間（ms）。足の運びと横の進み方が合うよう少し速める（改善計画6 段階1） */
+const WALK_FRAME_MS = 90;
 /** 歩き姿の表示倍率（正面の絵の大きさに対する倍率） */
 const WALK_SCALE = 1.7;
 /** 歩き姿の1コマの中で、頭のてっぺんの位置（高さに対する割合） */
@@ -75,7 +75,8 @@ export function Entrant({ portraitId, expression, fallback, phase, glassH, onSho
         style={{ transform: depthClass ? undefined : `scale(${depthScale})`, transformOrigin: "50% 70%", animationDuration: `${STEP_MS}ms` }}
       >
         <div
-          className={walking ? "entrant-bob" : phase === "idle" ? "entrant-breathe" : ""}
+          // 歩きアニメのコマに歩く動きがあるので、歩きアニメ中は上下に揺らさない（代わりの正面の絵で歩くときだけ揺らす）
+          className={walking && walkFailed ? "entrant-bob" : phase === "idle" ? "entrant-breathe" : ""}
           style={{
             width: "100%",
             height: "100%",
@@ -110,10 +111,40 @@ export function Entrant({ portraitId, expression, fallback, phase, glassH, onSho
   );
 }
 
-/** 吹き出しを積み重ねる（最大3つ）。新しいものほど下。白い枠が先に出て、文字が打たれる。
+/** 1つずつ見せるとき、打ち終えてから次のセリフへ送るまでの時間（ms） */
+export const SPEECH_HOLD_MS = 1500;
+
+/** 吹き出し。max が 2 以上なら積み重ね、1 なら1つずつ送る（スマホ横向きでは顔が隠れないよう1つ。改善計画6 段階1） */
+export function SpeechStack({ lines, chars = 35, max = 3 }: { lines: string[]; chars?: number; max?: number }) {
+  return max <= 1 ? <SpeechQueue lines={lines} chars={chars} /> : <SpeechPile lines={lines} chars={chars} max={max} />;
+}
+
+/** 1つずつ：今のセリフを打ち終えて SPEECH_HOLD_MS 経ったら、次のセリフがあれば入れ替える。最後のセリフは出したまま */
+function SpeechQueue({ lines, chars }: { lines: string[]; chars: number }) {
+  const [index, setIndex] = useState(0);
+  const cur = Math.min(index, Math.max(0, lines.length - 1));
+  const text = lines[cur];
+  // 今のセリフを出した時刻（打ち終える時刻の計算に使う）
+  const [shownAt, setShownAt] = useState(() => Date.now());
+  useEffect(() => setShownAt(Date.now()), [cur]);
+  useEffect(() => {
+    if (text === undefined || cur >= lines.length - 1) return;
+    const wait = Math.max(0, shownAt + typingMs(text, chars) + SPEECH_HOLD_MS - Date.now());
+    const t = setTimeout(() => setIndex(cur + 1), wait);
+    return () => clearTimeout(t);
+  }, [cur, lines.length, text, chars, shownAt]);
+  if (text === undefined) return null;
+  return (
+    <div className="pointer-events-none absolute bottom-1 right-1 z-10 flex w-[90%] flex-col items-end">
+      <Bubble key={`${cur}:${text}`} text={text} msPerChar={chars} />
+    </div>
+  );
+}
+
+/** 積み重ね（最大 max 個）。新しいものほど下。白い枠が先に出て、文字が打たれる。
  *  ガラスの下側から上へ積む。3つ積むと顔に少し重なるが、読みやすさを優先する */
-export function SpeechStack({ lines, chars = 35 }: { lines: string[]; chars?: number }) {
-  const shown = lines.slice(-3);
+function SpeechPile({ lines, chars, max }: { lines: string[]; chars: number; max: number }) {
+  const shown = lines.slice(-max);
   return (
     <div className="pointer-events-none absolute bottom-1 right-1 z-10 flex w-[90%] flex-col items-end gap-1">
       {shown.map((text, i) => (

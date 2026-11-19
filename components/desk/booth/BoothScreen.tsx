@@ -31,6 +31,7 @@ import {
   deskLeft,
   deskWidth,
   docWidth,
+  isCompact,
   paperMaxHeight,
   stampCenters,
   underBarSlot,
@@ -821,7 +822,7 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
             className="pixelated pointer-events-none absolute inset-0"
             style={{ backgroundImage: `url(${asset("/desk/bg/booth_front.png")})`, backgroundSize: "cover", backgroundPosition: "center" }}
           />
-          <SpeechStack lines={lines} />
+          <SpeechStack lines={lines} max={isCompact(size) ? 1 : 3} />
         </section>
 
         {/* カウンター：受け取った書類のミニ版・スピーカー・ヒント */}
