@@ -3,7 +3,7 @@
   "palette": "palette.json",
   "generated_on": "2026-11-18",
   "plan": "Pixel Apprentice（Tier 1）",
-  "total_generations": 279,
+  "total_generations": 284,
   "not_generated": [
     {
       "what": "UI枠の9スライス",
@@ -125,7 +125,24 @@
         "generations": 5,
         "generated_on": "2026-11-19",
         "previous": "assets_src/pixellab/old/tanaka_bust.png"
-      }
+      },
+      "revisions": [
+        {
+          "what": "肩から胴体を描き直した（改善計画6 段階2：描き足しのつなぎ目で肩に段差が出ていたため、範囲を y≥60 に広げた）",
+          "tool": "inpaint_image_pro_flash",
+          "job_id": "a46b163d-c0f8-484a-b546-0d4da1b05af1",
+          "source_image_id": "ac2f18ec-57b2-5557-86ca-5f76c6c0d3bb",
+          "mask": {
+            "x": 8,
+            "y": 60,
+            "width": 80,
+            "height": 36
+          },
+          "generations": 5,
+          "generated_on": "2026-11-20",
+          "previous": "assets_src/pixellab/old/tanaka_before6.png"
+        }
+      ]
     },
     {
       "path": "public/desk/portraits/suzuki.png",
@@ -303,7 +320,14 @@
         "what": "y≥72 の帯を、描き足した通常の絵（tanaka.png）から重ねて作った（生成なし。服と体は通常の絵と同じ）",
         "generated_on": "2026-11-19",
         "previous": "assets_src/pixellab/old/tanaka_happy_bust.png"
-      }
+      },
+      "revisions": [
+        {
+          "what": "胸から上の元の表情差分（old/tanaka_happy_bust.png）に、新しい通常の絵の y≥60 を重ねて作った（生成なし）",
+          "generated_on": "2026-11-20",
+          "previous": "assets_src/pixellab/old/tanaka_happy_before6.png"
+        }
+      ]
     },
     {
       "path": "public/desk/portraits/tanaka_upset.png",
@@ -320,7 +344,14 @@
         "what": "y≥72 の帯を、描き足した通常の絵（tanaka.png）から重ねて作った（生成なし。服と体は通常の絵と同じ）",
         "generated_on": "2026-11-19",
         "previous": "assets_src/pixellab/old/tanaka_upset_bust.png"
-      }
+      },
+      "revisions": [
+        {
+          "what": "胸から上の元の表情差分（old/tanaka_upset_bust.png）に、新しい通常の絵の y≥60 を重ねて作った（生成なし）",
+          "generated_on": "2026-11-20",
+          "previous": "assets_src/pixellab/old/tanaka_upset_before6.png"
+        }
+      ]
     },
     {
       "path": "public/desk/portraits/suzuki_happy.png",
