@@ -3,7 +3,9 @@
 // 机の上に置く書類の中身。証拠（資料・通知）の文面は scenarioAdapter が写したものをそのまま出す（1文字も変えない）
 
 import type { CaseDocument, CaseNotification, Confidence, Decision, FieldRef, NotifField, Case, CaseLog } from "@/lib/desk/types";
-import type { DayPlan } from "@/lib/desk/days";
+import { useState } from "react";
+import { rulesForDay } from "@/lib/desk/days";
+import { MORNING } from "@/lib/desk/story";
 import type { Persona } from "@/lib/desk/personas";
 import { notifFieldLabel } from "@/lib/desk/fieldRef";
 import { sameRef } from "@/lib/desk/keyPairs";
@@ -146,33 +148,43 @@ export function SlipBody({
   );
 }
 
-/** ルールブック：その日までの確認ルール */
-export function RulebookBody({ rules }: { rules: DayPlan["rules"] }) {
-  return (
-    <ol className="flex flex-col gap-1.5 text-[var(--desk-ink)]">
-      {rules.map((r, i) => (
-        <li key={r.id} className={`flex gap-2 rounded-sm p-1.5 ${r.isNew ? "bg-[#fff6cc]" : "bg-white/60"}`}>
-          <span className="font-pixel text-lg font-bold text-[var(--desk-navy)]">{i + 1}</span>
-          <p className="text-[15px] leading-snug">
-            {r.isNew && <span className="font-pixel mr-1 rounded-sm bg-[var(--desk-red)] px-1 text-[12px] font-bold text-white">NEW</span>}
-            {r.text}
-          </p>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-/** 窓口だより：その日の朝の紙と同じ中身（見出し＝今日から追加のルール、引き続き守ること、主任の一言） */
-export function BulletinBody({ day, rules, chiefLine }: { day: number; rules: DayPlan["rules"]; chiefLine?: string }) {
+/** 窓口だより：日付タブ付きの冊子。各ページはその日の朝の紙と同じ中身（今日から追加のルール、引き続き守ること、主任の一言）。
+ *  初めは今日のページを開き、タブで過去の日をめくれる。中身は rulesForDay と MORNING から作る（新しい文は書かない） */
+export function BulletinBody({ day, onFlip }: { day: number; onFlip: (day: number) => void }) {
+  const [page, setPage] = useState(day);
+  const rules = rulesForDay(page);
   const newRule = rules.find((r) => r.isNew);
   const oldRules = rules.filter((r) => !r.isNew);
+  const chiefLine = MORNING[page]?.[0]?.text;
+  const days = Array.from({ length: day }, (_, i) => i + 1);
   return (
     <div className="text-[var(--desk-ink)]">
-      <p className="font-pixel border-b-4 border-double border-[var(--desk-ink)] pb-0.5 text-center text-lg font-bold tracking-widest">窓口だより　研修{day}日目</p>
+      {days.length > 1 && (
+        <div className="mb-1 flex gap-1" role="tablist" aria-label="窓口だよりの日付">
+          {days.map((d) => (
+            <button
+              key={d}
+              type="button"
+              role="tab"
+              aria-selected={d === page}
+              onClick={() => {
+                if (d === page) return;
+                setPage(d);
+                onFlip(d);
+              }}
+              className={`font-pixel h-9 min-w-11 flex-1 rounded-t-sm border-2 border-b-0 px-1 text-[13px] font-bold ${
+                d === page ? "border-[var(--desk-ink)] bg-white" : "border-[var(--desk-ash)] bg-[var(--desk-paper-shade)] text-[var(--desk-slate)]"
+              }`}
+            >
+              {d === day ? `${d}日目（今日）` : `${d}日目`}
+            </button>
+          ))}
+        </div>
+      )}
+      <p className="font-pixel border-b-4 border-double border-[var(--desk-ink)] pb-0.5 text-center text-lg font-bold tracking-widest">窓口だより　研修{page}日目</p>
       {newRule && (
         <div className="mt-1">
-          <p className="font-pixel inline-block bg-[var(--desk-red)] px-1 text-[12px] font-bold text-white">本日から追加</p>
+          <p className="font-pixel inline-block bg-[var(--desk-red)] px-1 text-[12px] font-bold text-white">{page === day ? "本日から追加" : `${page}日目に追加`}</p>
           <p className="font-pixel mt-0.5 text-[15px] font-bold leading-snug">{newRule.text}</p>
         </div>
       )}

@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Case, CaseLog, Confidence, Decision, FieldRef, Mark } from "@/lib/desk/types";
-import type { DayPlan } from "@/lib/desk/days";
 import { caseReducer, finishCase, initialCaseState, visibleComparisons, type CaseState } from "@/lib/desk/caseState";
 import { refKey } from "@/lib/desk/fieldRef";
 import { getPersona, reactionFor } from "@/lib/desk/personas";
@@ -12,9 +11,8 @@ import { playSound } from "@/lib/desk/sfx";
 import { asset } from "@/lib/basePath";
 import type { PaperVariant } from "./Paper";
 import { DeskDoc, type DocPos } from "./DeskDoc";
-import { BulletinBody, EvidenceBody, HintBody, Ink, PhoneBody, ReviewBody, RulebookBody, SlipBody } from "./docs";
+import { BulletinBody, EvidenceBody, HintBody, Ink, PhoneBody, ReviewBody, SlipBody } from "./docs";
 import { Entrant, REVEAL_MS, SpeechStack, typingMs, WALK_MS, type EntrantPhase } from "./Entrant";
-import { MORNING } from "@/lib/desk/story";
 import { InspectOverlay } from "./InspectOverlay";
 import { MemoPanel } from "./MemoPanel";
 import { impulseFrom, isResting, materialOf, releaseVelocity, step, tiltFor, type Sample } from "@/lib/desk/physics";
@@ -44,7 +42,6 @@ interface Props {
   /** 通し番号（練習は 0） */
   order: number;
   trust: number;
-  rules: DayPlan["rules"];
   /** 獲得済みの手口カード（判定前の状態。新規獲得の判定に使う） */
   cards: number[];
   /** 再読み込みで判定後から再開したときの、記録済みのログ */
@@ -78,7 +75,7 @@ interface Drag {
   samples: Sample[];
 }
 
-const ALL_KEYS: DocKey[] = ["calendar", "receipt", "poster", "phone", "slip", "rulebook", "bulletin", "hint", "review"];
+const ALL_KEYS: DocKey[] = ["calendar", "receipt", "poster", "phone", "slip", "bulletin", "hint", "review"];
 const emptyDocs = (): Docs => Object.fromEntries(ALL_KEYS.map((k) => [k, { place: "none", x: 0, y: 0, z: 0, rot: 0 }])) as Docs;
 const MOVE_THRESHOLD = 6;
 
@@ -88,7 +85,6 @@ const VARIANT: Record<DocKey, PaperVariant> = {
   poster: "paper",
   phone: "phone",
   slip: "slip",
-  rulebook: "rulebook",
   bulletin: "paper",
   hint: "sticky",
   review: "review",
@@ -101,7 +97,6 @@ const MATERIAL_KIND: Record<DocKey, string> = {
   poster: "paper",
   phone: "phone",
   slip: "slip",
-  rulebook: "rulebook",
   bulletin: "paper",
   hint: "sticky",
   review: "paper",
@@ -115,7 +110,7 @@ function practiceStep(s: CaseState, anyOnDesk: boolean): string {
 }
 
 // 窓口＋机の画面（1件分）。案件の作業と判定後（反応・指導票・解説メモ）を同じ画面で行う
-export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trust, rules, cards, resumeLog = null, idleLine, nextLabel, onDecided, onNext }: Props) {
+export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trust, cards, resumeLog = null, idleLine, nextLabel, onDecided, onNext }: Props) {
   const persona = getPersona(caseData.scenarioId);
   const [s, dispatch] = useReducer(caseReducer, undefined, () => initialCaseState(Date.now(), caseData.documents[0]?.docId ?? "calendar"));
   const [stage, setStage] = useState<Stage>(resumeLog ? "done" : "calling");
@@ -199,10 +194,7 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
       const p = at ?? defaultSlot(key, size);
       moveDoc(key, { place: "desk", ...clampToDesk(key, p.x, p.y, size), z: ++zTop.current });
       dispatch({ type: "docEvent", doc: key, action: "toDesk", now: now() });
-      if (key === "rulebook") {
-        dispatch({ type: "openRulebook", now: now() });
-        dispatch({ type: "closeRulebook" });
-      }
+      if (key === "bulletin") dispatch({ type: "openBulletin" });
       playSound("slide");
     },
     [moveDoc, size],
@@ -233,8 +225,7 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
     });
     const docsAt = WALK_MS + REVEAL_MS + typingMs(persona.intro) + 250;
     const placed: DocKey[] = [
-      ...COUNTER_ORDER.filter((k) => k !== "rulebook" && (k === "phone" || k === "slip" || caseData.documents.some((d) => d.docId === k))),
-      "rulebook",
+      ...COUNTER_ORDER.filter((k) => k === "phone" || k === "slip" || caseData.documents.some((d) => d.docId === k)),
       "bulletin",
     ];
     placed.forEach((k, i) =>
@@ -457,10 +448,7 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
       moveDoc(key, { place: "desk", ...pos, z: ++zTop.current, rot: 0 });
       if (dr.fromCounter) {
         dispatch({ type: "docEvent", doc: key, action: "toDesk", now: now() });
-        if (key === "rulebook") {
-          dispatch({ type: "openRulebook", now: now() });
-          dispatch({ type: "closeRulebook" });
-        }
+        if (key === "bulletin") dispatch({ type: "openBulletin" });
         playSound("slide");
       } else {
         dispatch({ type: "docEvent", doc: key, action: "move", now: now() });
@@ -661,7 +649,7 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
   const dl = deskLeft(size);
   const dw = deskWidth(size);
   const glassH = Math.round(size.h * 0.5);
-  const anyOnDesk = ALL_KEYS.some((k) => docs[k].place === "desk" && k !== "rulebook");
+  const anyOnDesk = ALL_KEYS.some((k) => docs[k].place === "desk" && k !== "bulletin");
   const heading = caseData.isPractice ? "練習" : `${day}日目　案件 ${indexInDay}/${casesInDay}`;
   const expression = stage === "returned" && log && !caseData.isPractice ? (log.correct ? "happy" : "upset") : "neutral";
 
@@ -689,10 +677,8 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
               locked={stage !== "working"}
             />
           );
-        case "rulebook":
-          return <RulebookBody rules={rules} />;
         case "bulletin":
-          return <BulletinBody day={day} rules={rules} chiefLine={MORNING[day]?.[0]?.text} />;
+          return <BulletinBody day={day} onFlip={(d) => dispatch({ type: "flipBulletin", day: d })} />;
         case "hint":
           return <HintBody hint={caseData.hint} penalty={SCORE_HINT} />;
         case "review":
@@ -700,12 +686,11 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
       }
     };
     return Object.fromEntries(ALL_KEYS.map((k) => [k, renderBody(k)])) as Record<DocKey, ReactNode>;
-  }, [s.selected, s.inspecting, s.decision, s.confidence, onTapField, onConfidence, caseData, persona, stage, rules, day, log, trust, newCard]);
+  }, [s.selected, s.inspecting, s.decision, s.confidence, onTapField, onConfidence, caseData, persona, stage, day, log, trust, newCard]);
 
   const docTitle = (key: DocKey) => {
     if (key === "phone") return "相談者のスマホ";
     if (key === "slip") return "相談票";
-    if (key === "rulebook") return "ルールブック（確認ルール）";
     if (key === "bulletin") return `窓口だより（${day}日目）`;
     return caseData.documents.find((d) => d.docId === key)?.label ?? MINI_LABEL[key];
   };

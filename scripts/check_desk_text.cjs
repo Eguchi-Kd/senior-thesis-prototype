@@ -235,7 +235,16 @@ function checkCaseState(caseState, keyPairs, toCase, scenarios) {
   check(l2.openedAt === 2000 && l2.rtMs === 7000, `rtMs の起点が begin（${l2.rtMs} ≠ 7000）`);
   check(l2.inspectToggles === 2 && l2.docEvents.length === 2 && l2.reviewViewMs === null, "inspectToggles・docEvents・reviewViewMs");
   check(l2.docTabViews.length === 1 && l2.docTabViews[0].docId === "receipt" && l2.docTabViews[0].at === 500, "資料を机へ出した記録が docTabViews に入る");
-  console.log(`案件状態 ${n + 2}通りの机上シミュレーションに不整合なし`);
+  // 6) desk-proto-4：窓口だより（出した回数・めくったページ）
+  let v3 = initialCaseState(0, "calendar");
+  v3 = caseReducer(v3, { type: "openBulletin" });
+  v3 = caseReducer(v3, { type: "flipBulletin", day: 1 });
+  v3 = caseReducer(v3, { type: "flipBulletin", day: 2 });
+  v3 = caseReducer(v3, { type: "pickDecision", decision: "report" });
+  v3 = caseReducer(v3, { type: "pickConfidence", confidence: 3 });
+  const l3 = finishCase(c1, v3, { day: 2, order: 3, now: 9000, portraitShown: true });
+  check(l3.bulletinOpens === 1 && l3.bulletinPages.join(",") === "1,2" && !("rulebookOpens" in l3), "bulletinOpens・bulletinPages（rulebookOpens は無い）");
+  console.log(`案件状態 ${n + 3}通りの机上シミュレーションに不整合なし`);
 }
 
 // 重さと慣性（lib/desk/physics.ts）：必ず止まる・机の外へ出ない・重いほど滑らない・傾きの上限
@@ -265,7 +274,7 @@ function checkPhysics(ph) {
   const vStamp = ph.releaseVelocity(samples, ph.materialOf("stamp"));
   check(Math.round(vPaper.vx) === 1000 && vStamp.vx < vPaper.vx, `離した速さ（紙 ${Math.round(vPaper.vx)}px/秒、スタンプはそれより遅い）`);
   check(Math.abs(ph.tiltFor(99999, ph.materialOf("paper"))) === ph.MAX_TILT_DEG, "傾きは上限まで");
-  check(Math.abs(ph.tiltFor(300, ph.materialOf("rulebook"))) < Math.abs(ph.tiltFor(300, ph.materialOf("paper"))), "重いほど傾かない");
+  check(Math.abs(ph.tiltFor(300, ph.materialOf("phone"))) < Math.abs(ph.tiltFor(300, ph.materialOf("paper"))), "重いほど傾かない");
   console.log(`物理    紙 ${Math.round(light.dist)}px／スマホ ${Math.round(heavy.dist)}px で停止、壁で跳ね返り机の中に収まる`);
 }
 

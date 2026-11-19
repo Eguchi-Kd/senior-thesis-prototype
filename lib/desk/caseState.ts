@@ -21,8 +21,10 @@ export interface CaseState {
   hintUsed: boolean;
   hintAt: number | null;
   hintOpen: boolean;
-  rulebookOpens: number;
-  rulebookOpen: boolean;
+  /** 窓口だよりを机へ出した回数 */
+  bulletinOpens: number;
+  /** 窓口だよりでめくったページ（日付）の順 */
+  bulletinPages: number[];
   stampOpen: boolean;
   decision: Decision | null;
   confidence: Confidence | null;
@@ -52,8 +54,8 @@ export type CaseAction =
   | { type: "removeComparison"; index: number }
   | { type: "openHint"; now: number }
   | { type: "closeHint" }
-  | { type: "openRulebook"; now: number }
-  | { type: "closeRulebook" }
+  | { type: "openBulletin" }
+  | { type: "flipBulletin"; day: number }
   | { type: "setStampOpen"; open: boolean }
   | { type: "pickDecision"; decision: Decision }
   | { type: "pickConfidence"; confidence: Confidence }
@@ -71,8 +73,8 @@ export function initialCaseState(now: number, firstDoc: DocId = "calendar", dial
     hintUsed: false,
     hintAt: null,
     hintOpen: false,
-    rulebookOpens: 0,
-    rulebookOpen: false,
+    bulletinOpens: 0,
+    bulletinPages: [],
     stampOpen: false,
     decision: null,
     confidence: null,
@@ -153,10 +155,10 @@ export function caseReducer(s: CaseState, a: CaseAction): CaseState {
       return { ...s, hintOpen: true, hintUsed: true, hintAt: s.hintAt ?? since(s, a.now) };
     case "closeHint":
       return { ...s, hintOpen: false };
-    case "openRulebook":
-      return { ...s, rulebookOpen: true, rulebookOpens: s.rulebookOpens + 1 };
-    case "closeRulebook":
-      return { ...s, rulebookOpen: false };
+    case "openBulletin":
+      return { ...s, bulletinOpens: s.bulletinOpens + 1 };
+    case "flipBulletin":
+      return { ...s, bulletinPages: [...s.bulletinPages, a.day] };
     case "setStampOpen":
       return { ...s, stampOpen: a.open };
     case "pickDecision":
@@ -214,7 +216,8 @@ export function finishCase(c: Case, s: CaseState, ctx: FinishContext): CaseLog {
     linkEvents: s.linkEvents,
     comparisons: s.comparisons,
     keyPairCompared: comparedKeyPair(c, s.comparisons),
-    rulebookOpens: s.rulebookOpens,
+    bulletinOpens: s.bulletinOpens,
+    bulletinPages: s.bulletinPages,
     inspectToggles: s.inspectToggles,
     docEvents: s.docEvents,
     reviewViewMs: null,

@@ -14,7 +14,6 @@ export const MATERIALS: Record<string, Material> = {
   paper: { mass: 1, friction: 5.5 },
   slip: { mass: 1, friction: 5.5 },
   sticky: { mass: 0.7, friction: 4.5 },
-  rulebook: { mass: 2.6, friction: 9 },
   phone: { mass: 2.2, friction: 8 },
   stamp: { mass: 4, friction: 12 },
 };

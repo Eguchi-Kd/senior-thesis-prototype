@@ -134,7 +134,10 @@ export interface CaseLog {
   comparisons: Comparison[];
   /** 決め手の組（keyPairs）を照合したか */
   keyPairCompared: boolean;
-  rulebookOpens: number;
+  /** 窓口だより（その日までのルールの冊子）を机へ出した回数（desk-proto-4〜。旧 rulebookOpens） */
+  bulletinOpens: number;
+  /** 窓口だよりでめくったページの日付の順（desk-proto-4〜） */
+  bulletinPages: number[];
   /** 検査モード（照合）を切り替えた回数（desk-proto-2〜） */
   inspectToggles: number;
   /** 書類の操作（机へ出す・カウンターへ戻す・前面に出す・机の上で動かす）。desk-proto-2〜 */

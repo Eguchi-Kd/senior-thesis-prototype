@@ -1,9 +1,9 @@
 // 窓口＋机の舞台の寸法と、書類の初期位置・大きさ。数値はここに集める
 
-export type DocKey = "calendar" | "receipt" | "poster" | "phone" | "slip" | "rulebook" | "bulletin" | "hint" | "review";
+export type DocKey = "calendar" | "receipt" | "poster" | "phone" | "slip" | "bulletin" | "hint" | "review";
 
 /** カウンター（窓口）に並べる順番。どの書類もカウンターへ戻せる */
-export const COUNTER_ORDER: DocKey[] = ["slip", "phone", "calendar", "receipt", "poster", "rulebook", "bulletin", "hint", "review"];
+export const COUNTER_ORDER: DocKey[] = ["slip", "phone", "calendar", "receipt", "poster", "bulletin", "hint", "review"];
 
 export const MINI_LABEL: Record<DocKey, string> = {
   calendar: "カレンダー",
@@ -11,7 +11,6 @@ export const MINI_LABEL: Record<DocKey, string> = {
   poster: "ポスター",
   phone: "スマホ",
   slip: "相談票",
-  rulebook: "ルール",
   bulletin: "窓口だより",
   hint: "先輩のメモ",
   review: "解説メモ",
@@ -72,8 +71,6 @@ export function defaultSlot(key: DocKey, s: StageSize): { x: number; y: number }
       return { x: dl + 26, y: 26 };
     case "poster":
       return { x: dl + 44, y: 44 };
-    case "rulebook":
-      return { x: dl + 16, y: Math.round(s.h * 0.4) };
     case "bulletin":
       return { x: dl + 30, y: Math.round(s.h * 0.2) };
     case "slip":

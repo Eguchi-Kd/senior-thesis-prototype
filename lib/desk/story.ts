@@ -41,7 +41,7 @@ export const MORNING: Record<number, Line[]> = {
 
 /** 案件の合間の先輩の一言（たまに）。キーは `${day}-${indexInDay}`（indexInDay は1始まり） */
 export const INTERLUDE: Record<string, Line[]> = {
-  "2-2": [{ speaker: "senpai", text: "2件目もよろしく。迷ったら「ルール」を見直してね。" }],
+  "2-2": [{ speaker: "senpai", text: "2件目もよろしく。迷ったら「窓口だより」を見直してね。" }],
   "3-2": [{ speaker: "senpai", text: "最後の1件。これが終わったら主任から話があるって。" }],
 };
 

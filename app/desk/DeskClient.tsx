@@ -129,7 +129,6 @@ function FlowScreen({
           casesInDay={plan.caseIds.length}
           order={order}
           trust={s.trust}
-          rules={plan.rules}
           cards={s.cards}
           resumeLog={s.phase === "feedback" ? s.lastLog : null}
           nextLabel={isPractice ? "本番の1件目へ" : isLastOfDay ? "今日の報告へ" : "次の方どうぞ"}
@@ -172,7 +171,6 @@ function BoothCase(props: {
   casesInDay: number;
   order: number;
   trust: number;
-  rules: ReturnType<typeof buildDayPlans>[number]["rules"];
   cards: number[];
   resumeLog: CaseLog | null;
   nextLabel: string;
@@ -190,7 +188,6 @@ function BoothCase(props: {
       casesInDay={props.casesInDay}
       order={props.order}
       trust={props.trust}
-      rules={props.rules}
       cards={props.cards}
       resumeLog={resumeLog}
       idleLine={line ? `${SPEAKER_NAME[line.speaker]}：${line.text}` : undefined}
@@ -250,7 +247,6 @@ function SingleCase({ scenarioId }: { scenarioId: number }) {
       casesInDay={plan.day.caseIds.length}
       order={caseData.isPractice ? 0 : plan.indexInDay}
       trust={trust}
-      rules={plan.day.rules}
       cards={[]}
       nextLabel="ログを見る"
       onDecided={(l) => {

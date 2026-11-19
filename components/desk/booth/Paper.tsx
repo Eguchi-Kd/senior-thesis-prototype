@@ -2,7 +2,7 @@
 
 import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 
-export type PaperVariant = "paper" | "phone" | "slip" | "rulebook" | "sticky" | "review";
+export type PaperVariant = "paper" | "phone" | "slip" | "sticky" | "review";
 
 interface Props {
   title: string;
@@ -23,7 +23,6 @@ interface Props {
 
 const STYLE: Record<PaperVariant, { paper: string; band: string; text: string }> = {
   paper: { paper: "bg-[var(--desk-paper)]", band: "bg-[var(--desk-paper-shade)] text-[var(--desk-ink)]", text: "text-[var(--desk-ink)]" },
-  rulebook: { paper: "bg-[var(--desk-paper)]", band: "bg-[var(--desk-navy)] text-white", text: "text-[var(--desk-ink)]" },
   slip: { paper: "bg-[#e9e3cf]", band: "bg-[var(--desk-wood-light)] text-white", text: "text-[var(--desk-ink)]" },
   sticky: { paper: "bg-[#f6e58f]", band: "bg-[#e9c24a] text-[var(--desk-ink)]", text: "text-[var(--desk-ink)]" },
   review: { paper: "bg-[var(--desk-paper)]", band: "bg-[var(--desk-green)] text-white", text: "text-[var(--desk-ink)]" },

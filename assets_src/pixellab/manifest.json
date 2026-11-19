@@ -420,6 +420,7 @@
     },
     {
       "path": "public/desk/minis/rulebook.png",
+      "removed": "2026-11-19 改善計画3でルールブックを廃止したため削除（窓口だよりに統合）",
       "tool": "create_image_pro_flash",
       "size": "48x48",
       "job_id": "0662f443-b919-4775-8415-ffec4b5d4f57",
