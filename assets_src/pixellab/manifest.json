@@ -3,7 +3,7 @@
   "palette": "palette.json",
   "generated_on": "2026-11-18",
   "plan": "Pixel Apprentice（Tier 1）",
-  "total_generations": 220,
+  "total_generations": 250,
   "not_generated": [
     {
       "what": "UI枠の9スライス",
@@ -50,7 +50,23 @@
       "prompt": "pixel art bust portrait, front view, head and shoulders, Japanese university student man around 20, messy short hair, green hoodie, neutral expression, transparent background",
       "palette": "palette.json の20色（Desk Office 20）",
       "generations": 5,
-      "style_image": "16d3c6e4-2c62-50f7-a924-319dede2e458"
+      "style_image": "16d3c6e4-2c62-50f7-a924-319dede2e458",
+      "extended": {
+        "what": "胴体を画像の下端まで描き足した（改善計画4 段階3：足元が浮いて見える対策）",
+        "tool": "inpaint_image_pro_flash",
+        "job_id": "44275beb-136b-405a-8452-8f5390559d42",
+        "image_id": "0fa2cf09-aae5-583e-8bae-6e3b1661c557",
+        "mask": {
+          "x": 8,
+          "y": 71,
+          "width": 80,
+          "height": 25
+        },
+        "prompt": "continue the same person's torso and the same clothes straight down to the bottom edge of the image (chest and waist, arms relaxed at the sides), matching outfit colors, outline and shading exactly, pixel art bust extended to a waist-up portrait, transparent background around the body",
+        "generations": 5,
+        "generated_on": "2026-11-19",
+        "previous": "assets_src/pixellab/old/sato_bust.png"
+      }
     },
     {
       "path": "public/desk/portraits/tanaka.png",
@@ -61,7 +77,23 @@
       "prompt": "pixel art bust portrait, front view, head and shoulders, Japanese office worker man in his thirties, glasses, dark suit and blue tie, neutral expression, transparent background",
       "palette": "palette.json の20色（Desk Office 20）",
       "generations": 5,
-      "style_image": "16d3c6e4-2c62-50f7-a924-319dede2e458"
+      "style_image": "16d3c6e4-2c62-50f7-a924-319dede2e458",
+      "extended": {
+        "what": "胴体を画像の下端まで描き足した（改善計画4 段階3：足元が浮いて見える対策）",
+        "tool": "inpaint_image_pro_flash",
+        "job_id": "1b4dacfb-8d41-4c5e-b759-b12d5420c277",
+        "image_id": "fa4b7d58-f35e-551a-ab0a-d6ff5a217a8d",
+        "mask": {
+          "x": 8,
+          "y": 72,
+          "width": 80,
+          "height": 24
+        },
+        "prompt": "continue the same person's torso and the same clothes straight down to the bottom edge of the image (chest and waist, arms relaxed at the sides), matching outfit colors, outline and shading exactly, pixel art bust extended to a waist-up portrait, transparent background around the body",
+        "generations": 5,
+        "generated_on": "2026-11-19",
+        "previous": "assets_src/pixellab/old/tanaka_bust.png"
+      }
     },
     {
       "path": "public/desk/portraits/suzuki.png",
@@ -75,7 +107,23 @@
       "style_image": "16d3c6e4-2c62-50f7-a924-319dede2e458",
       "generated_on": "2026-11-19",
       "role": "鈴木さん（改善計画3 要望8：シミ・しわ無し、白髪のお団子）",
-      "replaces": "assets_src/pixellab/old/suzuki_v1.png"
+      "replaces": "assets_src/pixellab/old/suzuki_v1.png",
+      "extended": {
+        "what": "胴体を画像の下端まで描き足した（改善計画4 段階3：足元が浮いて見える対策）",
+        "tool": "inpaint_image_pro_flash",
+        "job_id": "e471e71e-7741-419c-a288-da045914222c",
+        "image_id": "14ed987d-206c-5a48-ae7f-268cf5bca1af",
+        "mask": {
+          "x": 8,
+          "y": 72,
+          "width": 80,
+          "height": 24
+        },
+        "prompt": "continue the same person's torso and the same clothes straight down to the bottom edge of the image (chest and waist, arms relaxed at the sides), matching outfit colors, outline and shading exactly, pixel art bust extended to a waist-up portrait, transparent background around the body",
+        "generations": 5,
+        "generated_on": "2026-11-19",
+        "previous": "assets_src/pixellab/old/suzuki_bust.png"
+      }
     },
     {
       "path": "public/desk/portraits/takahashi.png",
@@ -86,7 +134,23 @@
       "prompt": "pixel art bust portrait, front view, head and shoulders, Japanese university student woman around 20, long dark hair in ponytail, red sweater, neutral expression, transparent background",
       "palette": "palette.json の20色（Desk Office 20）",
       "generations": 5,
-      "style_image": "16d3c6e4-2c62-50f7-a924-319dede2e458"
+      "style_image": "16d3c6e4-2c62-50f7-a924-319dede2e458",
+      "extended": {
+        "what": "胴体を画像の下端まで描き足した（改善計画4 段階3：足元が浮いて見える対策）",
+        "tool": "inpaint_image_pro_flash",
+        "job_id": "939ac4b1-92d6-4752-a493-a511c5588fba",
+        "image_id": "5ca157e2-eeb4-5f84-b719-b910c36d49be",
+        "mask": {
+          "x": 8,
+          "y": 70,
+          "width": 80,
+          "height": 26
+        },
+        "prompt": "continue the same person's torso and the same clothes straight down to the bottom edge of the image (chest and waist, arms relaxed at the sides), matching outfit colors, outline and shading exactly, pixel art bust extended to a waist-up portrait, transparent background around the body",
+        "generations": 5,
+        "generated_on": "2026-11-19",
+        "previous": "assets_src/pixellab/old/takahashi_bust.png"
+      }
     },
     {
       "path": "public/desk/portraits/ito.png",
@@ -97,7 +161,23 @@
       "prompt": "pixel art bust portrait, front view, head and shoulders, cheerful Japanese teenager visiting a school festival, short bob hair, yellow t-shirt, neutral expression, transparent background",
       "palette": "palette.json の20色（Desk Office 20）",
       "generations": 5,
-      "style_image": "16d3c6e4-2c62-50f7-a924-319dede2e458"
+      "style_image": "16d3c6e4-2c62-50f7-a924-319dede2e458",
+      "extended": {
+        "what": "胴体を画像の下端まで描き足した（改善計画4 段階3：足元が浮いて見える対策）",
+        "tool": "inpaint_image_pro_flash",
+        "job_id": "4a425c79-b8cc-4c30-8306-419785a9b860",
+        "image_id": "af1bd097-dc46-5281-8397-6ba944b45bbc",
+        "mask": {
+          "x": 8,
+          "y": 72,
+          "width": 80,
+          "height": 24
+        },
+        "prompt": "continue the same person's torso and the same clothes straight down to the bottom edge of the image (chest and waist, arms relaxed at the sides), matching outfit colors, outline and shading exactly, pixel art bust extended to a waist-up portrait, transparent background around the body",
+        "generations": 5,
+        "generated_on": "2026-11-19",
+        "previous": "assets_src/pixellab/old/ito_bust.png"
+      }
     },
     {
       "path": "public/desk/portraits/watanabe.png",
@@ -108,7 +188,23 @@
       "prompt": "pixel art bust portrait, front view, head and shoulders, Japanese office worker woman in her forties, shoulder-length hair, beige blouse and dark jacket, neutral expression, transparent background",
       "palette": "palette.json の20色（Desk Office 20）",
       "generations": 5,
-      "style_image": "16d3c6e4-2c62-50f7-a924-319dede2e458"
+      "style_image": "16d3c6e4-2c62-50f7-a924-319dede2e458",
+      "extended": {
+        "what": "胴体を画像の下端まで描き足した（改善計画4 段階3：足元が浮いて見える対策）",
+        "tool": "inpaint_image_pro_flash",
+        "job_id": "a184bdcc-d463-410a-af1b-06c0d61f87ca",
+        "image_id": "66aadaa4-6268-55b6-a9fb-a56b77805028",
+        "mask": {
+          "x": 8,
+          "y": 72,
+          "width": 80,
+          "height": 24
+        },
+        "prompt": "continue the same person's torso and the same clothes straight down to the bottom edge of the image (chest and waist, arms relaxed at the sides), matching outfit colors, outline and shading exactly, pixel art bust extended to a waist-up portrait, transparent background around the body",
+        "generations": 5,
+        "generated_on": "2026-11-19",
+        "previous": "assets_src/pixellab/old/watanabe_bust.png"
+      }
     },
     {
       "path": "public/desk/portraits/sato_happy.png",
@@ -120,7 +216,12 @@
       "palette": "palette.json の20色（Desk Office 20）",
       "generations": 5,
       "source_image_id": "7a42c239-0516-5100-a5d2-d6306f166779",
-      "use_color_palette_correction": true
+      "use_color_palette_correction": true,
+      "extended": {
+        "what": "y≥71 の帯を、描き足した通常の絵（sato.png）から重ねて作った（生成なし。服と体は通常の絵と同じ）",
+        "generated_on": "2026-11-19",
+        "previous": "assets_src/pixellab/old/sato_happy_bust.png"
+      }
     },
     {
       "path": "public/desk/portraits/sato_upset.png",
@@ -132,7 +233,12 @@
       "palette": "palette.json の20色（Desk Office 20）",
       "generations": 5,
       "source_image_id": "7a42c239-0516-5100-a5d2-d6306f166779",
-      "use_color_palette_correction": true
+      "use_color_palette_correction": true,
+      "extended": {
+        "what": "y≥71 の帯を、描き足した通常の絵（sato.png）から重ねて作った（生成なし。服と体は通常の絵と同じ）",
+        "generated_on": "2026-11-19",
+        "previous": "assets_src/pixellab/old/sato_upset_bust.png"
+      }
     },
     {
       "path": "public/desk/portraits/tanaka_happy.png",
@@ -144,7 +250,12 @@
       "palette": "palette.json の20色（Desk Office 20）",
       "generations": 5,
       "source_image_id": "ac2f18ec-57b2-5557-86ca-5f76c6c0d3bb",
-      "use_color_palette_correction": true
+      "use_color_palette_correction": true,
+      "extended": {
+        "what": "y≥72 の帯を、描き足した通常の絵（tanaka.png）から重ねて作った（生成なし。服と体は通常の絵と同じ）",
+        "generated_on": "2026-11-19",
+        "previous": "assets_src/pixellab/old/tanaka_happy_bust.png"
+      }
     },
     {
       "path": "public/desk/portraits/tanaka_upset.png",
@@ -156,7 +267,12 @@
       "palette": "palette.json の20色（Desk Office 20）",
       "generations": 5,
       "source_image_id": "ac2f18ec-57b2-5557-86ca-5f76c6c0d3bb",
-      "use_color_palette_correction": true
+      "use_color_palette_correction": true,
+      "extended": {
+        "what": "y≥72 の帯を、描き足した通常の絵（tanaka.png）から重ねて作った（生成なし。服と体は通常の絵と同じ）",
+        "generated_on": "2026-11-19",
+        "previous": "assets_src/pixellab/old/tanaka_upset_bust.png"
+      }
     },
     {
       "path": "public/desk/portraits/suzuki_happy.png",
@@ -170,7 +286,12 @@
       "source_image_id": "60b26cfc-41dc-5559-a6c4-247e9155c42d",
       "use_color_palette_correction": true,
       "generated_on": "2026-11-19",
-      "replaces": "assets_src/pixellab/old/suzuki_happy_v1.png"
+      "replaces": "assets_src/pixellab/old/suzuki_happy_v1.png",
+      "extended": {
+        "what": "y≥72 の帯を、描き足した通常の絵（suzuki.png）から重ねて作った（生成なし。服と体は通常の絵と同じ）",
+        "generated_on": "2026-11-19",
+        "previous": "assets_src/pixellab/old/suzuki_happy_bust.png"
+      }
     },
     {
       "path": "public/desk/portraits/suzuki_upset.png",
@@ -184,7 +305,12 @@
       "source_image_id": "60b26cfc-41dc-5559-a6c4-247e9155c42d",
       "use_color_palette_correction": true,
       "generated_on": "2026-11-19",
-      "replaces": "assets_src/pixellab/old/suzuki_upset_v1.png"
+      "replaces": "assets_src/pixellab/old/suzuki_upset_v1.png",
+      "extended": {
+        "what": "y≥72 の帯を、描き足した通常の絵（suzuki.png）から重ねて作った（生成なし。服と体は通常の絵と同じ）",
+        "generated_on": "2026-11-19",
+        "previous": "assets_src/pixellab/old/suzuki_upset_bust.png"
+      }
     },
     {
       "path": "public/desk/portraits/takahashi_happy.png",
@@ -196,7 +322,12 @@
       "palette": "palette.json の20色（Desk Office 20）",
       "generations": 5,
       "source_image_id": "ab2c044a-c15c-56d4-86b4-7eb73f2cbeae",
-      "use_color_palette_correction": true
+      "use_color_palette_correction": true,
+      "extended": {
+        "what": "y≥70 の帯を、描き足した通常の絵（takahashi.png）から重ねて作った（生成なし。服と体は通常の絵と同じ）",
+        "generated_on": "2026-11-19",
+        "previous": "assets_src/pixellab/old/takahashi_happy_bust.png"
+      }
     },
     {
       "path": "public/desk/portraits/takahashi_upset.png",
@@ -208,7 +339,12 @@
       "palette": "palette.json の20色（Desk Office 20）",
       "generations": 5,
       "source_image_id": "ab2c044a-c15c-56d4-86b4-7eb73f2cbeae",
-      "use_color_palette_correction": true
+      "use_color_palette_correction": true,
+      "extended": {
+        "what": "y≥70 の帯を、描き足した通常の絵（takahashi.png）から重ねて作った（生成なし。服と体は通常の絵と同じ）",
+        "generated_on": "2026-11-19",
+        "previous": "assets_src/pixellab/old/takahashi_upset_bust.png"
+      }
     },
     {
       "path": "public/desk/portraits/ito_happy.png",
@@ -220,7 +356,12 @@
       "palette": "palette.json の20色（Desk Office 20）",
       "generations": 5,
       "source_image_id": "3d304623-5e8d-57a9-b5a2-75f80317502d",
-      "use_color_palette_correction": true
+      "use_color_palette_correction": true,
+      "extended": {
+        "what": "y≥72 の帯を、描き足した通常の絵（ito.png）から重ねて作った（生成なし。服と体は通常の絵と同じ）",
+        "generated_on": "2026-11-19",
+        "previous": "assets_src/pixellab/old/ito_happy_bust.png"
+      }
     },
     {
       "path": "public/desk/portraits/ito_upset.png",
@@ -232,7 +373,12 @@
       "palette": "palette.json の20色（Desk Office 20）",
       "generations": 5,
       "source_image_id": "3d304623-5e8d-57a9-b5a2-75f80317502d",
-      "use_color_palette_correction": true
+      "use_color_palette_correction": true,
+      "extended": {
+        "what": "y≥72 の帯を、描き足した通常の絵（ito.png）から重ねて作った（生成なし。服と体は通常の絵と同じ）",
+        "generated_on": "2026-11-19",
+        "previous": "assets_src/pixellab/old/ito_upset_bust.png"
+      }
     },
     {
       "path": "public/desk/portraits/watanabe_happy.png",
@@ -244,7 +390,12 @@
       "palette": "palette.json の20色（Desk Office 20）",
       "generations": 5,
       "source_image_id": "1509b3c5-14f4-573e-960d-bc207bd5ef23",
-      "use_color_palette_correction": true
+      "use_color_palette_correction": true,
+      "extended": {
+        "what": "y≥72 の帯を、描き足した通常の絵（watanabe.png）から重ねて作った（生成なし。服と体は通常の絵と同じ）",
+        "generated_on": "2026-11-19",
+        "previous": "assets_src/pixellab/old/watanabe_happy_bust.png"
+      }
     },
     {
       "path": "public/desk/portraits/watanabe_upset.png",
@@ -256,7 +407,12 @@
       "palette": "palette.json の20色（Desk Office 20）",
       "generations": 5,
       "source_image_id": "1509b3c5-14f4-573e-960d-bc207bd5ef23",
-      "use_color_palette_correction": true
+      "use_color_palette_correction": true,
+      "extended": {
+        "what": "y≥72 の帯を、描き足した通常の絵（watanabe.png）から重ねて作った（生成なし。服と体は通常の絵と同じ）",
+        "generated_on": "2026-11-19",
+        "previous": "assets_src/pixellab/old/watanabe_upset_bust.png"
+      }
     },
     {
       "path": "public/desk/bg/counter.png",
