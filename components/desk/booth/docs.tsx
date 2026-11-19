@@ -119,7 +119,7 @@ export function SlipBody({
         <span className="font-pixel text-[13px] text-[var(--desk-slate)]">相談内容　</span>「{persona.intro}」
       </p>
       {/* 押印欄：スタンプをつかんでここ（相談票の上）で離すと押される。インクは離した位置に付く（Paper の overlay） */}
-      <div data-ink-target className="relative flex h-14 items-center justify-center rounded-sm border-2 border-dashed border-[var(--desk-ash)]">
+      <div data-ink-target className="relative flex h-14 items-center justify-center border-4 border-double border-[var(--desk-wood-light)] bg-white/40">
         <span className="font-pixel text-[13px] text-[var(--desk-slate)]">{decision === null ? "判定印（スタンプをつかんでここへ）" : ""}</span>
       </div>
       <div>

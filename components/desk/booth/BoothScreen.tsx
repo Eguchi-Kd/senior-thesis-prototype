@@ -89,13 +89,14 @@ const ALL_KEYS: DocKey[] = ["calendar", "receipt", "poster", "phone", "slip", "b
 const emptyDocs = (): Docs => Object.fromEntries(ALL_KEYS.map((k) => [k, { place: "none", x: 0, y: 0, z: 0, rot: 0, mini: null }])) as Docs;
 const MOVE_THRESHOLD = 6;
 
+/** 書類ごとの見た目（Paper.tsx・desk.css の .paper-<種類>） */
 const VARIANT: Record<DocKey, PaperVariant> = {
-  calendar: "paper",
-  receipt: "paper",
-  poster: "paper",
+  calendar: "calendar",
+  receipt: "memo",
+  poster: "poster",
   phone: "phone",
   slip: "slip",
-  bulletin: "paper",
+  bulletin: "bulletin",
   hint: "sticky",
   review: "review",
 };
