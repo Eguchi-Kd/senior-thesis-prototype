@@ -456,7 +456,14 @@
         "what": "y≥72 の帯を、描き足した通常の絵（ito.png）から重ねて作った（生成なし。服と体は通常の絵と同じ）",
         "generated_on": "2026-11-19",
         "previous": "assets_src/pixellab/old/ito_happy_bust.png"
-      }
+      },
+      "revisions": [
+        {
+          "what": "向かって右の目（太く平らな横線）を消し、自然な左目（笑って閉じた弧）を顔の中心線 x=46.5 で左右反転して写した（改善計画7 段階2、生成なし）",
+          "generated_on": "2026-11-20",
+          "previous": "assets_src/pixellab/old/ito_happy_before7.png"
+        }
+      ]
     },
     {
       "path": "public/desk/portraits/ito_upset.png",
