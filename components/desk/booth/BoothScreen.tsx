@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Case, CaseLog, Confidence, Decision, FieldRef, Mark } from "@/lib/desk/types";
 import type { DayPlan } from "@/lib/desk/days";
@@ -10,7 +10,8 @@ import { getPersona, reactionFor } from "@/lib/desk/personas";
 import { SCORE_HINT } from "@/lib/desk/scoring";
 import { playSound } from "@/lib/desk/sfx";
 import { asset } from "@/lib/basePath";
-import { Paper, type PaperVariant } from "./Paper";
+import type { PaperVariant } from "./Paper";
+import { DeskDoc, type DocPos } from "./DeskDoc";
 import { BulletinBody, EvidenceBody, HintBody, Ink, PhoneBody, ReviewBody, RulebookBody, SlipBody } from "./docs";
 import { Entrant, REVEAL_MS, SpeechStack, typingMs, WALK_MS, type EntrantPhase } from "./Entrant";
 import { MORNING } from "@/lib/desk/story";
@@ -20,7 +21,6 @@ import { impulseFrom, isResting, materialOf, releaseVelocity, step, tiltFor, typ
 import {
   COUNTER_ORDER,
   MINI_LABEL,
-  MINI_SCALE,
   STAMP_BAR_H,
   STAMP_TAB_W,
   clampToDesk,
@@ -60,15 +60,6 @@ interface Props {
 
 /** 1件の段階：呼ぶ → 入ってくる → 作業 → 返した（反応・指導票・解説） → 去った */
 type Stage = "calling" | "entering" | "working" | "returned" | "done";
-
-interface DocPos {
-  place: "none" | "counter" | "desk";
-  x: number;
-  y: number;
-  z: number;
-  /** 傾き（度）。動いている間だけ速さに応じて傾く */
-  rot: number;
-}
 
 type Docs = Record<DocKey, DocPos>;
 
@@ -136,8 +127,19 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
   const [inkTilt, setInkTilt] = useState(0);
   // インクの位置（相談票の左上からの px）
   const [inkPos, setInkPos] = useState<{ x: number; y: number } | null>(null);
-  // つかんでいるスタンプ（離すまで指に付いて動く。重いので少し遅れて追従する）
-  const [stampDrag, setStampDrag] = useState<{ decision: Decision; px: number; py: number; moved: boolean; landing: boolean } | null>(null);
+  // つかんでいるスタンプ。React の状態は「つかむ・動き始め・着地」の時だけ変え、指に付いて動く位置は
+  // stampPos と DOM の transform を直接書き換える（動くたびにこの画面全体を描き直すと約1秒遅れていたため）
+  const [stampDrag, setStampDrag] = useState<{ decision: Decision; moved: boolean; landing: boolean } | null>(null);
+  const stampPos = useRef({ x: 0, y: 0 });
+  const stampGhostRef = useRef<HTMLDivElement | null>(null);
+  const placeStampGhost = () => {
+    const el = stampGhostRef.current;
+    if (el) el.style.transform = `translate3d(${stampPos.current.x}px, ${stampPos.current.y}px, 0)`;
+  };
+  // 描き直しの後も、つかんでいる位置に置き直す
+  useLayoutEffect(() => {
+    if (stampDrag?.moved) placeStampGhost();
+  });
   // 押印の直後だけ true。書類を動かして描き直しても、押印のアニメーションを繰り返さない
   const [inkFresh, setInkFresh] = useState(false);
   // 相談票を窓口へ渡している最中の演出（1＝カウンターへ縮む、2＝相談者へ渡って消える）
@@ -472,6 +474,13 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
     [size, stage, barOpen, s.decision, s.confidence, s.inspecting, bringToDesk, moveDoc, finalize, say, kick],
   );
 
+  // 机の書類をつかむ（DeskDoc に渡すので、いつも同じ関数にする。中身は最新の startDrag を呼ぶ）
+  const startDragRef = useRef(startDrag);
+  useEffect(() => {
+    startDragRef.current = startDrag;
+  });
+  const grabDoc = useCallback((key: DocKey, e: ReactPointerEvent) => startDragRef.current(key, e, false), []);
+
   // 指を離したときの処理は、最新の状態を見る関数を ref 経由で呼ぶ
   const endDragRef = useRef(endDrag);
   useEffect(() => {
@@ -492,11 +501,14 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
   );
 
   // ---- 照合・スタンプ・ヒント ----
-  const onTapField = (ref: FieldRef) => {
-    if (!s.inspecting) return;
-    playSound(s.selected.length >= 1 && !s.selected.some((r) => refKey(r) === refKey(ref)) ? "link" : "tap");
-    dispatch({ type: "toggleField", ref, now: now() });
-  };
+  const onTapField = useCallback(
+    (ref: FieldRef) => {
+      if (!s.inspecting) return;
+      playSound(s.selected.length >= 1 && !s.selected.some((r) => refKey(r) === refKey(ref)) ? "link" : "tap");
+      dispatch({ type: "toggleField", ref, now: Date.now() });
+    },
+    [s.inspecting, s.selected],
+  );
   const onMark = (m: Mark) => {
     playSound("mark");
     dispatch({ type: "mark", mark: m, now: now() });
@@ -557,14 +569,19 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
     if (e.button !== 0 && e.pointerType === "mouse") return;
     e.preventDefault();
     const p0 = toStage(e.clientX, e.clientY);
-    let cur = { decision, px: p0.x, py: p0.y, moved: false, landing: false };
-    setStampDrag(cur);
+    let cur = { decision, px: p0.x, py: p0.y, moved: false };
+    stampPos.current = { x: p0.x, y: p0.y };
+    setStampDrag({ decision, moved: false, landing: false });
     const pid = e.pointerId;
     const onMove = (ev: PointerEvent) => {
       if (ev.pointerId !== pid) return;
       const q = toStage(ev.clientX, ev.clientY);
-      cur = { ...cur, px: q.x, py: q.y, moved: cur.moved || Math.hypot(q.x - p0.x, q.y - p0.y) > MOVE_THRESHOLD };
-      setStampDrag(cur);
+      const moved = cur.moved || Math.hypot(q.x - p0.x, q.y - p0.y) > MOVE_THRESHOLD;
+      // 動き始めた時だけ描き直す（持ち上げたスタンプを出す）。あとは位置を直接動かす
+      if (moved && !cur.moved) setStampDrag({ decision, moved: true, landing: false });
+      cur = { ...cur, px: q.x, py: q.y, moved };
+      stampPos.current = { x: q.x, y: q.y };
+      placeStampGhost();
     };
     const onUp = (ev: PointerEvent) => {
       if (ev.pointerId !== pid) return;
@@ -604,7 +621,7 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
       return;
     }
     // 着地：ヘッドが下りて「ドン」。インクは離した位置（相談票の左上から）
-    setStampDrag({ ...cur, landing: true });
+    setStampDrag({ decision: cur.decision, moved: true, landing: true });
     window.setTimeout(() => {
       applyStamp(cur.decision, { x: cur.px - (pr.left - stageBox.left), y: cur.py - (pr.top - stageBox.top) }, cur.px, cur.py);
     }, 90);
@@ -627,13 +644,16 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
     dispatch({ type: "closeHint" });
     moveDoc("hint", { place: "desk", ...defaultSlot("hint", size), z: ++zTop.current });
   };
-  const onConfidence = (c: Confidence) => {
-    if (s.decision === null) {
-      say("先に判定のスタンプを押してください");
-      return;
-    }
-    dispatch({ type: "pickConfidence", confidence: c });
-  };
+  const onConfidence = useCallback(
+    (c: Confidence) => {
+      if (s.decision === null) {
+        say("先に判定のスタンプを押してください");
+        return;
+      }
+      dispatch({ type: "pickConfidence", confidence: c });
+    },
+    [s.decision, say],
+  );
 
   // ---- 描画 ----
   const selectedKeys = useMemo(() => s.selected.map(refKey), [s.selected]);
@@ -645,38 +665,42 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
   const heading = caseData.isPractice ? "練習" : `${day}日目　案件 ${indexInDay}/${casesInDay}`;
   const expression = stage === "returned" && log && !caseData.isPractice ? (log.correct ? "happy" : "upset") : "neutral";
 
-  const renderBody = (key: DocKey) => {
-    const sel = { selected: s.selected, inspecting: s.inspecting, onTap: onTapField };
-    switch (key) {
-      case "calendar":
-      case "receipt":
-      case "poster": {
-        const doc = caseData.documents.find((d) => d.docId === key);
-        return doc ? <EvidenceBody doc={doc} {...sel} /> : null;
+  // 書類の中身。関係する状態が変わった時だけ作り直す（DeskDoc の memo を効かせるため）
+  const bodies = useMemo(() => {
+    const renderBody = (key: DocKey) => {
+      const sel = { selected: s.selected, inspecting: s.inspecting, onTap: onTapField };
+      switch (key) {
+        case "calendar":
+        case "receipt":
+        case "poster": {
+          const doc = caseData.documents.find((d) => d.docId === key);
+          return doc ? <EvidenceBody doc={doc} {...sel} /> : null;
+        }
+        case "phone":
+          return <PhoneBody caseData={caseData} {...sel} />;
+        case "slip":
+          return (
+            <SlipBody
+              persona={persona}
+              isPractice={caseData.isPractice}
+              decision={s.decision}
+              confidence={s.confidence}
+              onConfidence={onConfidence}
+              locked={stage !== "working"}
+            />
+          );
+        case "rulebook":
+          return <RulebookBody rules={rules} />;
+        case "bulletin":
+          return <BulletinBody day={day} rules={rules} chiefLine={MORNING[day]?.[0]?.text} />;
+        case "hint":
+          return <HintBody hint={caseData.hint} penalty={SCORE_HINT} />;
+        case "review":
+          return log ? <ReviewBody caseData={caseData} log={log} trust={trust} newCard={newCard} /> : null;
       }
-      case "phone":
-        return <PhoneBody caseData={caseData} {...sel} />;
-      case "slip":
-        return (
-          <SlipBody
-            persona={persona}
-            isPractice={caseData.isPractice}
-            decision={s.decision}
-            confidence={s.confidence}
-            onConfidence={onConfidence}
-            locked={stage !== "working"}
-          />
-        );
-      case "rulebook":
-        return <RulebookBody rules={rules} />;
-      case "bulletin":
-        return <BulletinBody day={day} rules={rules} chiefLine={MORNING[day]?.[0]?.text} />;
-      case "hint":
-        return <HintBody hint={caseData.hint} penalty={SCORE_HINT} />;
-      case "review":
-        return log ? <ReviewBody caseData={caseData} log={log} trust={trust} newCard={newCard} /> : null;
-    }
-  };
+    };
+    return Object.fromEntries(ALL_KEYS.map((k) => [k, renderBody(k)])) as Record<DocKey, ReactNode>;
+  }, [s.selected, s.inspecting, s.decision, s.confidence, onTapField, onConfidence, caseData, persona, stage, rules, day, log, trust, newCard]);
 
   const docTitle = (key: DocKey) => {
     if (key === "phone") return "相談者のスマホ";
@@ -688,28 +712,19 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
 
   const slipReady = s.decision !== null && s.confidence !== null && stage === "working" && handing === 0;
 
-  // 書類の位置。相談票を返す演出の間は、カウンター→相談者の手元へ CSS の transition で動かす
-  const docStyle = (k: DocKey): CSSProperties => {
-    const dragging = drag?.moved && drag.key === k;
-    // つかんでいる書類：窓口の上では小さく（カウンターへ戻す目安）、机に入ると大きくなる。少し浮いて影が伸びる
-    const scale = dragging && drag.px < dl ? MINI_SCALE : 1;
-    const base: CSSProperties = {
-      left: docs[k].x,
-      top: docs[k].y,
-      zIndex: docs[k].z,
-      transform: `rotate(${docs[k].rot}deg) scale(${scale})`,
-      transformOrigin: dragging ? `${drag.offX}px ${drag.offY}px` : "50% 30%",
-      transition: dragging ? "transform 120ms ease-out, filter 120ms" : "transform 180ms ease-out, filter 160ms",
-      filter: dragging ? "drop-shadow(8px 12px 0 rgba(0,0,0,0.35))" : undefined,
-    };
-    if (k !== "slip" || handing === 0) return base;
-    const w = docWidth("slip", size);
-    const toCounter = { left: Math.round(dl / 2 - (w * MINI_SCALE) / 2), top: glassH + 8 };
-    const toPerson = { left: Math.round(dl / 2 - (w * 0.25) / 2), top: Math.round(glassH * 0.55) };
-    return handing === 1
-      ? { ...base, ...toCounter, zIndex: 400, transform: `scale(${MINI_SCALE}) rotate(-4deg)`, transformOrigin: "0 0", transition: "left 340ms ease-in, top 340ms ease-in, transform 340ms ease-in", pointerEvents: "none" }
-      : { ...base, ...toPerson, zIndex: 400, transform: "scale(0.25) rotate(-12deg)", transformOrigin: "0 0", opacity: 0, transition: "left 320ms ease-out, top 320ms ease-out, transform 320ms ease-out, opacity 320ms ease-in", pointerEvents: "none" };
-  };
+  const slipInk = useMemo(
+    () => (s.decision !== null && inkPos ? <Ink decision={s.decision} x={inkPos.x} y={inkPos.y} tilt={inkTilt} fresh={inkFresh} /> : undefined),
+    [s.decision, inkPos, inkTilt, inkFresh],
+  );
+  const slipFooter = useMemo(
+    () =>
+      slipReady ? (
+        <button type="button" onClick={finalize} className="font-pixel h-11 shrink-0 bg-[var(--desk-navy)] text-[15px] font-bold text-white">
+          窓口へ返す
+        </button>
+      ) : undefined,
+    [slipReady, finalize],
+  );
 
   return (
     <div className="booth-root relative grid h-dvh grid-rows-[auto_minmax(0,1fr)] overflow-clip bg-[var(--desk-ink)]">
@@ -849,26 +864,24 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
         {/* 机の上の書類 */}
         {size.w > 0 &&
           ALL_KEYS.filter((k) => docs[k].place === "desk").map((k) => (
-            <div key={k} data-doc={k} className="absolute" style={docStyle(k)}>
-              <Paper
-                title={docTitle(k)}
-                variant={VARIANT[k]}
-                width={docWidth(k, size)}
-                maxHeight={paperMaxHeight(docs[k].y, size)}
-                inspecting={s.inspecting}
-                onGrab={(e) => startDrag(k, e, false)}
-                overlay={k === "slip" && s.decision !== null && inkPos ? <Ink decision={s.decision} x={inkPos.x} y={inkPos.y} tilt={inkTilt} fresh={inkFresh} /> : undefined}
-                footer={
-                  k === "slip" && slipReady ? (
-                    <button type="button" onClick={finalize} className="font-pixel h-11 shrink-0 bg-[var(--desk-navy)] text-[15px] font-bold text-white">
-                      窓口へ返す
-                    </button>
-                  ) : undefined
-                }
-              >
-                {renderBody(k)}
-              </Paper>
-            </div>
+            <DeskDoc
+              key={k}
+              k={k}
+              pos={docs[k]}
+              drag={drag?.moved && drag.key === k ? drag : null}
+              handing={k === "slip" ? handing : 0}
+              dl={dl}
+              glassH={glassH}
+              width={docWidth(k, size)}
+              maxHeight={paperMaxHeight(docs[k].y, size)}
+              title={docTitle(k)}
+              variant={VARIANT[k]}
+              inspecting={s.inspecting}
+              onGrab={grabDoc}
+              body={bodies[k]}
+              overlay={k === "slip" ? slipInk : undefined}
+              footer={k === "slip" ? slipFooter : undefined}
+            />
           ))}
 
         {/* スタンプバー：右端のタブで出し入れ */}
@@ -943,21 +956,19 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
           />
         )}
 
-        {/* つかんでいるスタンプ：指に少し遅れて付いてくる（重い）。離すと下りて「ドン」 */}
+        {/* つかんでいるスタンプ：指にそのまま付いてくる（位置は stampGhostRef を直接動かす）。離すと下りて「ドン」 */}
         {stampDrag?.moved && (
-          <div
-            aria-hidden
-            className="pointer-events-none absolute z-[260]"
-            style={{
-              left: stampDrag.px,
-              top: stampDrag.py,
-              transform: `translate(-50%, ${stampDrag.landing ? "-62%" : "-100%"}) scale(${stampDrag.landing ? 0.94 : 1.06})`,
-              transition: stampDrag.landing ? "transform 90ms ease-in" : "left 90ms ease-out, top 90ms ease-out, transform 120ms",
-              filter: stampDrag.landing ? "drop-shadow(2px 3px 0 rgba(0,0,0,0.4))" : "drop-shadow(10px 18px 0 rgba(0,0,0,0.35))",
-            }}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element -- ピクセル絵のスタンプヘッド */}
-            <img src={asset(`/desk/props/stamphead_${stampDrag.decision === "report" ? "red" : "blue"}.png`)} alt="" width={112} height={112} className="pixelated max-w-none" />
+          <div ref={stampGhostRef} aria-hidden className="pointer-events-none absolute left-0 top-0 z-[260] will-change-transform">
+            <div
+              style={{
+                transform: `translate(-50%, ${stampDrag.landing ? "-62%" : "-100%"}) scale(${stampDrag.landing ? 0.94 : 1.06})`,
+                transition: "transform 90ms ease-in",
+                filter: stampDrag.landing ? "drop-shadow(2px 3px 0 rgba(0,0,0,0.4))" : "drop-shadow(10px 18px 0 rgba(0,0,0,0.35))",
+              }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- ピクセル絵のスタンプヘッド */}
+              <img src={asset(`/desk/props/stamphead_${stampDrag.decision === "report" ? "red" : "blue"}.png`)} alt="" width={112} height={112} className="pixelated max-w-none" />
+            </div>
           </div>
         )}
 
