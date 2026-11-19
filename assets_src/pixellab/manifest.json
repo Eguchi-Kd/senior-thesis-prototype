@@ -3,7 +3,7 @@
   "palette": "palette.json",
   "generated_on": "2026-11-18",
   "plan": "Pixel Apprentice（Tier 1）",
-  "total_generations": 254,
+  "total_generations": 279,
   "not_generated": [
     {
       "what": "UI枠の9スライス",
@@ -28,7 +28,23 @@
       "prompt": "pixel art bust portrait, front view, head and shoulders, of a calm middle-aged Japanese woman office supervisor, short dark hair, navy blazer over white shirt, neutral composed expression, muted office colors, clean dark outline, simple shading, transparent background",
       "palette": "palette.json の20色（Desk Office 20）",
       "generations": 5,
-      "role": "画風の基準（アンカー）"
+      "role": "画風の基準（アンカー）",
+      "revisions": [
+        {
+          "what": "胴体を画像の下端まで描き足した（改善計画5 段階3：会話の枠で浮いて見える対策）",
+          "tool": "inpaint_image_pro_flash",
+          "job_id": "bba54108-9578-4359-90b8-2374965b9988",
+          "mask": {
+            "x": 8,
+            "y": 72,
+            "width": 80,
+            "height": 24
+          },
+          "generations": 5,
+          "generated_on": "2026-11-20",
+          "previous": "assets_src/pixellab/old/chief_before5.png"
+        }
+      ]
     },
     {
       "path": "public/desk/portraits/senpai.png",
@@ -39,7 +55,23 @@
       "prompt": "pixel art bust portrait, front view, head and shoulders, friendly young Japanese man in his late twenties, office counselor, light gray cardigan over white shirt with lanyard, neutral expression, transparent background",
       "palette": "palette.json の20色（Desk Office 20）",
       "generations": 5,
-      "style_image": "16d3c6e4-2c62-50f7-a924-319dede2e458"
+      "style_image": "16d3c6e4-2c62-50f7-a924-319dede2e458",
+      "revisions": [
+        {
+          "what": "胴体を画像の下端まで描き足した（改善計画5 段階3：会話の枠で浮いて見える対策）",
+          "tool": "inpaint_image_pro_flash",
+          "job_id": "45560eb9-9c3c-4c35-b0de-3cf3a0c28f94",
+          "mask": {
+            "x": 8,
+            "y": 74,
+            "width": 80,
+            "height": 22
+          },
+          "generations": 5,
+          "generated_on": "2026-11-20",
+          "previous": "assets_src/pixellab/old/senpai_before5.png"
+        }
+      ]
     },
     {
       "path": "public/desk/portraits/sato.png",
@@ -238,7 +270,23 @@
         "what": "y≥71 の帯を、描き足した通常の絵（sato.png）から重ねて作った（生成なし。服と体は通常の絵と同じ）",
         "generated_on": "2026-11-19",
         "previous": "assets_src/pixellab/old/sato_upset_bust.png"
-      }
+      },
+      "revisions": [
+        {
+          "what": "目だけを描き直し、白目と黒目をはっきりさせた（改善計画5 段階3）",
+          "tool": "inpaint_image_pro_flash",
+          "job_id": "bc954848-9a19-4016-94b4-937b3d2d70cb",
+          "mask": {
+            "x": 38,
+            "y": 34,
+            "width": 18,
+            "height": 7
+          },
+          "generations": 5,
+          "generated_on": "2026-11-20",
+          "previous": "assets_src/pixellab/old/sato_upset_before5.png"
+        }
+      ]
     },
     {
       "path": "public/desk/portraits/tanaka_happy.png",
@@ -310,7 +358,23 @@
         "what": "y≥72 の帯を、描き足した通常の絵（suzuki.png）から重ねて作った（生成なし。服と体は通常の絵と同じ）",
         "generated_on": "2026-11-19",
         "previous": "assets_src/pixellab/old/suzuki_upset_bust.png"
-      }
+      },
+      "revisions": [
+        {
+          "what": "鼻だけを描き足した（改善計画5 段階3）。元の困り顔（9b61a027）の鼻の範囲を描き直し、その範囲だけを現在の絵に写した",
+          "tool": "inpaint_image_pro_flash",
+          "job_id": "949c055a-3322-4798-9bb0-1a372202bd18",
+          "mask": {
+            "x": 43,
+            "y": 42,
+            "width": 9,
+            "height": 5
+          },
+          "generations": 5,
+          "generated_on": "2026-11-20",
+          "previous": "assets_src/pixellab/old/suzuki_upset_before5.png"
+        }
+      ]
     },
     {
       "path": "public/desk/portraits/takahashi_happy.png",
@@ -378,7 +442,23 @@
         "what": "y≥72 の帯を、描き足した通常の絵（ito.png）から重ねて作った（生成なし。服と体は通常の絵と同じ）",
         "generated_on": "2026-11-19",
         "previous": "assets_src/pixellab/old/ito_upset_bust.png"
-      }
+      },
+      "revisions": [
+        {
+          "what": "目だけを描き直し、白目と黒目をはっきりさせた（改善計画5 段階3）",
+          "tool": "inpaint_image_pro_flash",
+          "job_id": "08a4b430-cc3e-4c00-b6b4-e1b2881369a5",
+          "mask": {
+            "x": 37,
+            "y": 34,
+            "width": 18,
+            "height": 7
+          },
+          "generations": 5,
+          "generated_on": "2026-11-20",
+          "previous": "assets_src/pixellab/old/ito_upset_before5.png"
+        }
+      ]
     },
     {
       "path": "public/desk/portraits/watanabe_happy.png",
