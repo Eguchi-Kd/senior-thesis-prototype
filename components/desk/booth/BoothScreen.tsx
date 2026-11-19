@@ -12,7 +12,7 @@ import { asset } from "@/lib/basePath";
 import type { PaperVariant } from "./Paper";
 import { DeskDoc, type DocPos } from "./DeskDoc";
 import { BulletinBody, EvidenceBody, HintBody, Ink, PhoneBody, ReviewBody, SlipBody } from "./docs";
-import { Entrant, REVEAL_MS, SpeechStack, TURN_MS, typingMs, WALK_MS, type EntrantPhase } from "./Entrant";
+import { Entrant, SpeechStack, STEP_MS, TURN_MS, typingMs, WALK_MS, type EntrantPhase } from "./Entrant";
 import { InspectOverlay } from "./InspectOverlay";
 import { MemoPanel } from "./MemoPanel";
 import { impulseFrom, isResting, materialOf, releaseVelocity, step, tiltFor, type Sample } from "@/lib/desk/physics";
@@ -234,12 +234,13 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
     setEntrant("walkIn");
     // 止まったら正面を向き（黒のまま）、それから色が付く
     at(WALK_MS, () => setEntrant("turn"));
-    at(WALK_MS + TURN_MS, () => setEntrant("reveal"));
-    at(WALK_MS + TURN_MS + REVEAL_MS, () => {
+    // 正面を向いたら、3歩で窓口へ近づきながら色が付く。着いてから一言
+    at(WALK_MS + TURN_MS, () => setEntrant("approach"));
+    at(WALK_MS + TURN_MS + STEP_MS, () => {
       setEntrant("idle");
       say2(persona.intro);
     });
-    const docsAt = WALK_MS + TURN_MS + REVEAL_MS + typingMs(persona.intro) + 250;
+    const docsAt = WALK_MS + TURN_MS + STEP_MS + typingMs(persona.intro) + 250;
     const placed: DocKey[] = [
       ...COUNTER_ORDER.filter((k) => k === "phone" || k === "slip" || caseData.documents.some((d) => d.docId === k)),
       "bulletin",
@@ -297,17 +298,17 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
         playSound("slide");
         if (log.correct && newCard) window.setTimeout(() => playSound("card"), 500);
       }, 1000),
-      // 反応を読み終えるころに、正面のまま黒くなり、横向きの歩き姿で右へ去る
-      window.setTimeout(() => setEntrant("turnAway"), leaveAt),
+      // 反応を読み終えるころに、3歩下がりながら黒くなり、横向きの歩き姿で右へ去る
+      window.setTimeout(() => setEntrant("retreat"), leaveAt),
       window.setTimeout(() => {
         playSound("shutter");
         setEntrant("walkOut");
-      }, leaveAt + TURN_MS),
+      }, leaveAt + STEP_MS),
       window.setTimeout(() => {
         setEntrant("hidden");
         setLines([]);
         setStage("done");
-      }, leaveAt + TURN_MS + 750),
+      }, leaveAt + STEP_MS + 750),
     ];
     return () => timers.forEach((t) => window.clearTimeout(t));
     // size は位置計算にだけ使う（変化で演出をやり直さない）

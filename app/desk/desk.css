@@ -350,3 +350,34 @@
     background-position-x: 100%;
   }
 }
+
+/* 窓口へ3歩近づく・3歩下がる（改善計画5 段階2）。1歩ごとに少し持ち上がり、奥（82%）と手前（100%）の間で大きさが変わる。
+   時間は Entrant.tsx の style（animation-duration）で指定 */
+.entrant-approach {
+  animation-name: entrant-approach;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+.entrant-retreat {
+  animation-name: entrant-retreat;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+@keyframes entrant-approach {
+  0% { transform: scale(0.82) translateY(0); }
+  16% { transform: scale(0.85) translateY(-3px); }
+  33% { transform: scale(0.88) translateY(0); }
+  50% { transform: scale(0.91) translateY(-3px); }
+  66% { transform: scale(0.94) translateY(0); }
+  83% { transform: scale(0.97) translateY(-3px); }
+  100% { transform: scale(1) translateY(0); }
+}
+@keyframes entrant-retreat {
+  0% { transform: scale(1) translateY(0); }
+  16% { transform: scale(0.97) translateY(-3px); }
+  33% { transform: scale(0.94) translateY(0); }
+  50% { transform: scale(0.91) translateY(-3px); }
+  66% { transform: scale(0.88) translateY(0); }
+  83% { transform: scale(0.85) translateY(-3px); }
+  100% { transform: scale(0.82) translateY(0); }
+}
