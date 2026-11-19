@@ -813,6 +813,13 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
           />
           {/* ガラスの反射 */}
           <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/15 via-transparent to-transparent" />
+          {/* 手前の層：背景の絵にあるガラスの下枠（受け渡し口）・カウンター・左右の縦枠だけを切り出したもの。
+              背景と同じ大きさ・位置で重ね、相談者をガラスとカウンターの奥に立たせる（改善計画5 段階1） */}
+          <div
+            aria-hidden
+            className="pixelated pointer-events-none absolute inset-0"
+            style={{ backgroundImage: `url(${asset("/desk/bg/booth_front.png")})`, backgroundSize: "cover", backgroundPosition: "center" }}
+          />
           <SpeechStack lines={lines} />
         </section>
 
