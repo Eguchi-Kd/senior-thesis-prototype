@@ -136,39 +136,19 @@
   }
 }
 
-/* 照合の札：線がつながった後に、点滅しながら現れる（約0.1秒ごとに表示・非表示×3 → 表示のまま） */
+/* 照合の札：線がつながった時点で、点滅せずにそのまま出る（出る時刻は animation-delay で線の長さに合わせる） */
 .inspect-bubble {
-  animation: inspect-blink 600ms steps(1, end) both;
-}
-@keyframes inspect-blink {
-  0% {
-    opacity: 0;
-  }
-  16.6% {
-    opacity: 1;
-  }
-  33.3% {
-    opacity: 0;
-  }
-  50% {
-    opacity: 1;
-  }
-  66.6% {
-    opacity: 0;
-  }
-  83.3%,
-  100% {
-    opacity: 1;
-  }
+  opacity: 0;
+  animation: inspect-dot-in 1ms steps(1, end) forwards;
 }
 
-/* 相談者の登場（参考動画 docs/登場シーン.mp4）：左下から黒いシルエットが上下に揺れながら歩いてくる */
+/* 相談者の登場（参考動画 docs/登場シーン.mp4）：真左から黒いシルエットが上下に揺れながら歩いてくる。去るときは真右へ */
 .entrant-walkin {
   animation: entrant-walkin 800ms steps(8, end) both;
 }
 @keyframes entrant-walkin {
   from {
-    transform: translate(-150%, 16%);
+    transform: translate(-210%, 0);
   }
   to {
     transform: translate(-50%, 0);
@@ -182,7 +162,7 @@
     transform: translate(-50%, 0);
   }
   to {
-    transform: translate(60%, 16%);
+    transform: translate(110%, 0);
   }
 }
 /* 歩くときの上下の揺れ */

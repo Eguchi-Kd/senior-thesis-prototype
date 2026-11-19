@@ -24,6 +24,8 @@ export const LINK_DRAW_MS = 300;
 /** 点線の点の間隔（px） */
 const DOT_STEP = 7;
 const BUBBLE_W = 220;
+/** 点線の濃さ（1＝不透明） */
+const DOT_OPACITY = 0.7;
 const BUBBLE_H = 52;
 
 // 要素の枠（舞台基準）。スクロールで隠れた部分は舞台の内側に切り詰める
@@ -60,7 +62,7 @@ function dotsAlong(a: { x: number; y: number }, b: { x: number; y: number }) {
 
 // 検査モードの見た目（参考動画 docs/吹き出し_アニメーション.mp4 に合わせる）：
 // 1点目は白い枠で囲む → 2点目を選ぶと、白い点線が両端から同時に伸びて中央でつながる（約0.3秒、カクカク）→
-// 中央に札（一致／不一致／✕）が点滅しながら現れる。一致かどうかはプレイヤーが決める（システムは判定しない）
+// 線がつながった時点で中央に札（一致／不一致／✕）が出る（点滅はしない）。一致かどうかはプレイヤーが決める（システムは判定しない）
 export function InspectOverlay({ stageRef, keys, onMark, onClear }: Props) {
   const [boxes, setBoxes] = useState<Box[]>([]);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -118,22 +120,24 @@ export function InspectOverlay({ stageRef, keys, onMark, onClear }: Props) {
             <rect x={bx2.x - 3} y={bx2.y - 3} width={bx2.w + 6} height={bx2.h + 6} fill="rgba(255,255,255,0.18)" stroke="#ffffff" strokeWidth={2} />
           </g>
         ))}
-        {/* 白い点線：点ごとに出る時刻をずらし、両端から中央へ伸ばす */}
-        {route?.dots.map((d, i) => (
-          <rect
-            key={i}
-            x={d.x - 2}
-            y={d.y - 2}
-            width={4}
-            height={4}
-            fill="#ffffff"
-            stroke="var(--desk-ink)"
-            strokeWidth={1}
-            className="inspect-dot"
-            // 50ms 刻み（6段階）で出す＝原作のカクカクした伸び方
-            style={{ animationDelay: `${Math.round(d.order * (LINK_DRAW_MS / 50)) * 50}ms` }}
-          />
-        ))}
+        {/* 白い点線：点ごとに出る時刻をずらし、両端から中央へ伸ばす。書類の文字が透けて読めるよう 70% の濃さ */}
+        <g opacity={DOT_OPACITY}>
+          {route?.dots.map((d, i) => (
+            <rect
+              key={i}
+              x={d.x - 2}
+              y={d.y - 2}
+              width={4}
+              height={4}
+              fill="#ffffff"
+              stroke="var(--desk-ink)"
+              strokeWidth={1}
+              className="inspect-dot"
+              // 50ms 刻み（6段階）で出す＝原作のカクカクした伸び方
+              style={{ animationDelay: `${Math.round(d.order * (LINK_DRAW_MS / 50)) * 50}ms` }}
+            />
+          ))}
+        </g>
       </svg>
       {route && (
         <div

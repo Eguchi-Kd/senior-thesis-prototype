@@ -48,12 +48,12 @@ export function Entrant({ portraitId, expression, fallback, phase, glassH, onSho
   );
 }
 
-/** 吹き出しを積み重ねる（最大2つ）。新しいものほど下。白い枠が先に出て、文字が打たれる。
- *  窓口が狭いので、原作の「顔の横」ではなくガラスの下側（胸のあたり）に積み、顔を隠さない */
+/** 吹き出しを積み重ねる（最大3つ）。新しいものほど下。白い枠が先に出て、文字が打たれる。
+ *  ガラスの下側から上へ積む。3つ積むと顔に少し重なるが、読みやすさを優先する */
 export function SpeechStack({ lines, chars = 35 }: { lines: string[]; chars?: number }) {
-  const shown = lines.slice(-2);
+  const shown = lines.slice(-3);
   return (
-    <div className="pointer-events-none absolute bottom-1 right-1 z-10 flex w-[80%] flex-col items-end gap-1">
+    <div className="pointer-events-none absolute bottom-1 right-1 z-10 flex w-[90%] flex-col items-end gap-1">
       {shown.map((text, i) => (
         // 行ごとに key を変えず、同じ吹き出しは打ち直さない（積み重なって上へずれる）
         <Bubble key={`${lines.length - shown.length + i}:${text}`} text={text} msPerChar={chars} />
@@ -77,7 +77,7 @@ function Bubble({ text, msPerChar }: { text: string; msPerChar: number }) {
   }, [ready, n, text.length, msPerChar]);
   return (
     <p
-      className="font-pixel min-h-6 rounded-sm bg-[var(--desk-paper)] px-1.5 py-0.5 text-[12px] leading-snug text-[var(--desk-ink)] shadow-[0_0_0_2px_var(--desk-ink)]"
+      className="font-pixel min-h-6 rounded-sm bg-[var(--desk-paper)] px-1.5 py-0.5 text-[14px] leading-snug text-[var(--desk-ink)] shadow-[0_0_0_2px_var(--desk-ink)]"
       style={{ minWidth: "60%" }}
     >
       {text.slice(0, n)}
