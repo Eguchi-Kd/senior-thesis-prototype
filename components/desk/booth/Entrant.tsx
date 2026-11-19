@@ -12,8 +12,10 @@ import { asset } from "@/lib/basePath";
  */
 export type EntrantPhase = "hidden" | "walkIn" | "turn" | "approach" | "idle" | "retreat" | "walkOut";
 
-/** 歩いてくる時間（参考動画：約0.8秒）、振り向く時間、3歩で近づく（下がる）時間 */
-export const WALK_MS = 800;
+/** 歩いてくる時間・歩いて去る時間（改善計画7 で 0.8→1.0秒、0.7→0.9秒に少し延ばした）、振り向く時間、3歩で近づく（下がる）時間。
+ *  CSS の横移動の時間と、BoothScreen の段取りはこの値に合わせて動く */
+export const WALK_MS = 1000;
+export const WALK_OUT_MS = 900;
 export const TURN_MS = 150;
 export const STEP_MS = 600;
 /** 奥（横に歩く・振り向く位置）にいるときの大きさ。窓口の前（手前）を 1 とする */
@@ -67,7 +69,13 @@ export function Entrant({ portraitId, expression, fallback, phase, glassH, onSho
     <div
       className={`entrant absolute left-1/2 ${phase === "walkIn" ? "entrant-walkin" : phase === "walkOut" ? "entrant-walkout" : ""}`}
       // 相談者の絵は胴体が画像の下端まで描いてある（改善計画4 段階3）ので、下端をガラスの下端にそろえる
-      style={{ bottom: 0, width: size, height: size, transform: "translateX(-50%)" }}
+      style={{
+        bottom: 0,
+        width: size,
+        height: size,
+        transform: "translateX(-50%)",
+        animationDuration: phase === "walkIn" ? `${WALK_MS}ms` : phase === "walkOut" ? `${WALK_OUT_MS}ms` : undefined,
+      }}
     >
       {/* 遠近の層：縮める基準点は下寄り（奥にいても下端がカウンターの裏に収まる） */}
       <div
@@ -75,11 +83,13 @@ export function Entrant({ portraitId, expression, fallback, phase, glassH, onSho
         style={{ transform: depthClass ? undefined : `scale(${depthScale})`, transformOrigin: "50% 70%", animationDuration: `${STEP_MS}ms` }}
       >
         <div
-          // 歩きアニメのコマに歩く動きがあるので、歩きアニメ中は上下に揺らさない（代わりの正面の絵で歩くときだけ揺らす）
-          className={walking && walkFailed ? "entrant-bob" : phase === "idle" ? "entrant-breathe" : ""}
+          // 歩いている間は、1歩ごとになめらかに上下させる（歩きアニメの足の運びに周期を合わせる。改善計画7 段階1）
+          className={walking ? "entrant-walkbob" : phase === "idle" ? "entrant-breathe" : ""}
           style={{
             width: "100%",
             height: "100%",
+            // 上下の周期＝1歩の時間（歩きアニメ1周で2歩）
+            animationDuration: walking ? `${(WALK_FRAMES * WALK_FRAME_MS) / 2}ms` : undefined,
             filter: lit ? "brightness(1)" : "brightness(0)",
             transition: fading ? `filter ${STEP_MS}ms ease-in-out` : "none",
           }}

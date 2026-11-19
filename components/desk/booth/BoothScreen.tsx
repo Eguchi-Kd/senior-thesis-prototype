@@ -12,7 +12,7 @@ import { asset } from "@/lib/basePath";
 import type { PaperVariant } from "./Paper";
 import { DeskDoc, type DocPos } from "./DeskDoc";
 import { BulletinBody, EvidenceBody, HintBody, Ink, PhoneBody, ReviewBody, SlipBody } from "./docs";
-import { Entrant, SpeechStack, STEP_MS, TURN_MS, typingMs, WALK_MS, type EntrantPhase } from "./Entrant";
+import { Entrant, SpeechStack, STEP_MS, TURN_MS, typingMs, WALK_MS, WALK_OUT_MS, type EntrantPhase } from "./Entrant";
 import { InspectOverlay } from "./InspectOverlay";
 import { MemoPanel } from "./MemoPanel";
 import { impulseFrom, isResting, materialOf, releaseVelocity, step, tiltFor, type Sample } from "@/lib/desk/physics";
@@ -309,7 +309,7 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
         setEntrant("hidden");
         setLines([]);
         setStage("done");
-      }, leaveAt + STEP_MS + 750),
+      }, leaveAt + STEP_MS + WALK_OUT_MS + 50),
     ];
     return () => timers.forEach((t) => window.clearTimeout(t));
     // size は位置計算にだけ使う（変化で演出をやり直さない）
