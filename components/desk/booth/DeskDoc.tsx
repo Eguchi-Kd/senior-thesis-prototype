@@ -11,6 +11,8 @@ export interface DocPos {
   z: number;
   /** 傾き（度）。動いている間だけ速さに応じて傾く */
   rot: number;
+  /** カウンターのミニの位置（ミニを置ける範囲の左上から）。未設定（初めて置かれる）は null */
+  mini: { x: number; y: number } | null;
 }
 
 /** つかんで動かしている間の情報（動かしている1枚にだけ渡す） */

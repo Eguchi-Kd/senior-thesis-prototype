@@ -22,8 +22,14 @@ export const WINDOW_RATIO = 0.3;
 export const STAMP_BAR_H = 96;
 /** スタンプバーを閉じたときに見えるタブの幅 */
 export const STAMP_TAB_W = 40;
-/** カウンターから机へ引っぱっている間（窓口の上）の縮小率 */
+/** 相談票を窓口へ渡す演出で、カウンターへ縮むときの縮小率 */
 export const MINI_SCALE = 0.5;
+/** カウンターのミニ（イラスト＋名前）の大きさ。イラストは 72px（改善計画2 の 56px から約30%拡大） */
+export const MINI_IMG = 72;
+export const MINI_W = 72;
+export const MINI_H = 80;
+/** カウンターの下端のボタン（次の方どうぞ・ヒント）の帯の高さ */
+export const COUNTER_BUTTONS_H = 52;
 
 export interface StageSize {
   w: number;
@@ -94,6 +100,28 @@ export function underBarSlot(s: StageSize): { x: number; y: number } {
 /** 置いた位置から机の下端までに収まる紙の高さ（中身はこの中でスクロール） */
 export function paperMaxHeight(y: number, s: StageSize): number {
   return Math.max(140, s.h - Math.max(0, y) - 6);
+}
+
+/** ミニを置ける範囲（カウンターの、ボタンの帯より上）。座標はその左上を原点にする */
+export function miniArea(s: StageSize): { w: number; h: number } {
+  return { w: deskLeft(s), h: Math.max(MINI_H, s.h - Math.round(s.h * 0.5) - COUNTER_BUTTONS_H) };
+}
+
+/** ミニをカウンターの中に収める */
+export function clampMini(x: number, y: number, s: StageSize): { x: number; y: number } {
+  const a = miniArea(s);
+  return { x: clamp(x, 0, a.w - MINI_W), y: clamp(y, 0, a.h - MINI_H) };
+}
+
+/** ミニの初期位置（i＝COUNTER_ORDER の順番）。段をずらして並べ、少し重なってもよい */
+export function miniSlot(i: number, s: StageSize): { x: number; y: number } {
+  const a = miniArea(s);
+  const cols = Math.max(2, Math.floor((a.w - 8) / (MINI_W * 0.8)));
+  const col = i % cols;
+  const row = Math.floor(i / cols);
+  const stepX = (a.w - 8 - MINI_W) / Math.max(1, cols - 1);
+  const jitter = [3, -2, 4, -3, 1, -4, 2, 0][i % 8];
+  return clampMini(4 + col * stepX + jitter, 2 + row * Math.round(MINI_H * 0.55) + (col % 2) * 6, s);
 }
 
 /** 机の中に収める */

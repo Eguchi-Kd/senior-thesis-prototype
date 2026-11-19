@@ -17,8 +17,15 @@ import { InspectOverlay } from "./InspectOverlay";
 import { MemoPanel } from "./MemoPanel";
 import { impulseFrom, isResting, materialOf, releaseVelocity, step, tiltFor, type Sample } from "@/lib/desk/physics";
 import {
+  COUNTER_BUTTONS_H,
   COUNTER_ORDER,
+  MINI_H,
+  MINI_IMG,
   MINI_LABEL,
+  MINI_W,
+  clampMini,
+  miniArea,
+  miniSlot,
   STAMP_BAR_H,
   STAMP_TAB_W,
   clampToDesk,
@@ -71,12 +78,15 @@ interface Drag {
   py: number;
   moved: boolean;
   fromCounter: boolean;
+  /** ミニとして持っているときの、つかんだ位置（ミニの左上から） */
+  mOffX: number;
+  mOffY: number;
   /** 直近のポインタの位置（離した瞬間の速さを測る） */
   samples: Sample[];
 }
 
 const ALL_KEYS: DocKey[] = ["calendar", "receipt", "poster", "phone", "slip", "bulletin", "hint", "review"];
-const emptyDocs = (): Docs => Object.fromEntries(ALL_KEYS.map((k) => [k, { place: "none", x: 0, y: 0, z: 0, rot: 0 }])) as Docs;
+const emptyDocs = (): Docs => Object.fromEntries(ALL_KEYS.map((k) => [k, { place: "none", x: 0, y: 0, z: 0, rot: 0, mini: null }])) as Docs;
 const MOVE_THRESHOLD = 6;
 
 const VARIANT: Record<DocKey, PaperVariant> = {
@@ -181,9 +191,14 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
   // 判定後から再開した場合：解説メモだけを机に出しておく
   useEffect(() => {
     if (!resumeLog || size.w === 0) return;
-    setDocs((d) => (d.review.place === "desk" ? d : { ...d, review: { place: "desk", ...defaultSlot("review", size), z: ++zTop.current, rot: 0 } }));
+    setDocs((d) => (d.review.place === "desk" ? d : { ...d, review: { ...d.review, place: "desk", ...defaultSlot("review", size), z: ++zTop.current, rot: 0 } }));
     reviewShownAt.current ??= Date.now();
   }, [resumeLog, size]);
+
+  const sizeRef = useRef(size);
+  useEffect(() => {
+    sizeRef.current = size;
+  }, [size]);
 
   const moveDoc = useCallback((key: DocKey, pos: Partial<DocPos>) => {
     setDocs((d) => ({ ...d, [key]: { ...d[key], ...pos } }));
@@ -230,7 +245,7 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
     ];
     placed.forEach((k, i) =>
       at(docsAt + i * 140, () => {
-        moveDoc(k, { place: "counter" });
+        moveDoc(k, { place: "counter", mini: miniSlot(COUNTER_ORDER.indexOf(k), sizeRef.current) });
         if (i === 0) {
           playSound("slide");
           dispatch({ type: "begin", now: Date.now() });
@@ -275,7 +290,7 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
         }
       }, 700),
       window.setTimeout(() => {
-        setDocs((d) => ({ ...d, review: { place: "desk", ...defaultSlot("review", size), z: ++zTop.current, rot: 0 } }));
+        setDocs((d) => ({ ...d, review: { ...d.review, place: "desk", ...defaultSlot("review", size), z: ++zTop.current, rot: 0 } }));
         reviewShownAt.current = Date.now();
         playSound("slide");
         if (log.correct && newCard) window.setTimeout(() => playSound("card"), 500);
@@ -311,10 +326,6 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
   // 滑っている書類の速さ。requestAnimationFrame の1つのループで、動いている書類だけを進める
   const sliding = useRef(new Map<DocKey, { vx: number; vy: number }>());
   const rafId = useRef(0);
-  const sizeRef = useRef(size);
-  useEffect(() => {
-    sizeRef.current = size;
-  }, [size]);
   const runPhysics = useCallback(() => {
     if (rafId.current) return;
     let last = performance.now();
@@ -326,6 +337,16 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
         const nd = { ...d };
         for (const [k, v] of sliding.current) {
           const m = materialOf(MATERIAL_KIND[k]);
+          if (d[k].place === "counter") {
+            // カウンターの上のミニ：ミニを置ける範囲の中で滑る（傾けない）
+            const a = miniArea(sz);
+            const at = d[k].mini ?? { x: 0, y: 0 };
+            const mb = step({ x: at.x, y: at.y, vx: v.vx, vy: v.vy }, dt, m, { minX: 0, maxX: a.w - MINI_W, minY: 0, maxY: a.h - MINI_H });
+            if (isResting(mb)) sliding.current.delete(k);
+            else sliding.current.set(k, { vx: mb.vx, vy: mb.vy });
+            nd[k] = { ...d[k], mini: { x: mb.x, y: mb.y } };
+            continue;
+          }
           const w = Math.min(docWidth(k, sz), deskWidth(sz));
           const bounds = { minX: deskLeft(sz), maxX: deskLeft(sz) + deskWidth(sz) - w, minY: 0, maxY: sz.h - 52 };
           const b = step({ x: d[k].x, y: d[k].y, vx: v.vx, vy: v.vy }, dt, m, bounds);
@@ -368,8 +389,13 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
     sliding.current.delete(key);
     const offX = fromCounter ? 28 : p.x - d.x;
     const offY = fromCounter ? 16 : p.y - d.y;
+    // ミニの位置（つかんだ時点）。机の書類をつかんだ場合は、ミニになったときに中央上寄りを持つ
+    const gh = Math.round(sizeRef.current.h * 0.5);
+    const mp = d.mini ?? miniSlot(COUNTER_ORDER.indexOf(key), sizeRef.current);
+    const mOffX = fromCounter ? p.x - mp.x : MINI_W / 2;
+    const mOffY = fromCounter ? p.y - gh - mp.y : MINI_H / 3;
     const t0 = performance.now();
-    const dr: Drag = { key, pointerId: e.pointerId, offX, offY, startX: p.x, startY: p.y, px: p.x, py: p.y, moved: false, fromCounter, samples: [{ x: p.x, y: p.y, t: t0 }] };
+    const dr: Drag = { key, pointerId: e.pointerId, offX, offY, mOffX, mOffY, startX: p.x, startY: p.y, px: p.x, py: p.y, moved: false, fromCounter, samples: [{ x: p.x, y: p.y, t: t0 }] };
     dragRef.current = dr;
     setDrag(dr);
     // 指を離す操作を取りこぼさないよう、つかんだ瞬間にリスナーを付ける（描画を待たない）
@@ -384,12 +410,19 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
       dragRef.current = upd;
       setDrag(upd);
       if (moved) {
-        // つかんだ書類そのものを動かす（複製は作らない）。横に速く動かすほど少し傾く
-        const v = releaseVelocity(samples, materialOf(MATERIAL_KIND[cur.key]));
-        setDocs((dd) => ({
-          ...dd,
-          [cur.key]: { ...dd[cur.key], place: "desk", x: q.x - cur.offX, y: q.y - cur.offY, z: 300, rot: tiltFor(v.vx, materialOf(MATERIAL_KIND[cur.key])) },
-        }));
+        const sz = sizeRef.current;
+        if (q.x < deskLeft(sz)) {
+          // 窓口・カウンターの上ではミニの姿で指に付いてくる（離した位置にそのまま置ける）
+          const gh = Math.round(sz.h * 0.5);
+          setDocs((dd) => ({ ...dd, [cur.key]: { ...dd[cur.key], place: "counter", z: 300, mini: { x: q.x - cur.mOffX, y: q.y - gh - cur.mOffY } } }));
+        } else {
+          // 机の上では書類そのものを動かす（複製は作らない）。横に速く動かすほど少し傾く
+          const v = releaseVelocity(samples, materialOf(MATERIAL_KIND[cur.key]));
+          setDocs((dd) => ({
+            ...dd,
+            [cur.key]: { ...dd[cur.key], place: "desk", x: q.x - cur.offX, y: q.y - cur.offY, z: 300, rot: tiltFor(v.vx, materialOf(MATERIAL_KIND[cur.key])) },
+          }));
+        }
       }
     };
     const onUp = (ev: PointerEvent) => {
@@ -410,6 +443,7 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
   const endDrag = useCallback(
     (dr: Drag) => {
       const dl = deskLeft(size);
+      const glassH = Math.round(size.h * 0.5);
       const key = dr.key;
       const overWindow = dr.px < dl;
       if (!dr.moved) {
@@ -439,9 +473,13 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
           }
           say(s.decision === null ? "まだ判定のスタンプを押していません" : "確信度に丸を付けてから返してください");
         }
-        moveDoc(key, { place: "counter", rot: 0 });
+        // 離した位置にミニとして置く（カウンターの中に収める）。勢いがあれば少し滑る
+        const at = clampMini(dr.px - dr.mOffX, dr.py - glassH - dr.mOffY, size);
+        moveDoc(key, { place: "counter", rot: 0, z: ++zTop.current, mini: at });
         if (!dr.fromCounter) dispatch({ type: "docEvent", doc: key, action: "toCounter", now: now() });
         playSound("slide");
+        const v = releaseVelocity(dr.samples, materialOf(MATERIAL_KIND[key]));
+        kick(key, v.vx * 0.5, v.vy * 0.5);
         return;
       }
       const pos = clampToDesk(key, x, y, size);
@@ -779,29 +817,9 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
           style={{ top: glassH, width: dl, height: size.h - glassH }}
           aria-label="カウンター"
         >
-          <div className="scroll-contain flex min-h-0 flex-1 flex-wrap content-start gap-1 overflow-y-auto p-1">
-            {COUNTER_ORDER.filter((k) => docs[k].place === "counter").map((k, i) => (
-              // カウンターのミニ：PixelLab のイラスト＋小さな名前。置かれるとき少し回転して落ちる
-              <motion.button
-                key={k}
-                type="button"
-                initial={{ y: -22, opacity: 0, rotate: -8 }}
-                animate={{ y: 0, opacity: 1, rotate: [-3, 2, -2, 3, -1, 2, -3, 1, 2][i % 9] }}
-                transition={{ type: "spring", stiffness: 420, damping: 18 }}
-                onPointerDown={(e) => startDrag(k, e, true)}
-                className="flex h-14 w-12 touch-none flex-col items-center justify-start overflow-visible"
-                aria-label={`${MINI_LABEL[k]}を机へ出す`}
-                title={MINI_LABEL[k]}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element -- ピクセル絵のミニ（PixelLab） */}
-                <img src={asset(`/desk/minis/${k}.png`)} alt="" width={56} height={56} className="pixelated pointer-events-none -my-2 max-w-none drop-shadow-[2px_2px_0_rgba(0,0,0,0.45)]" draggable={false} />
-                <span className="font-pixel pointer-events-none whitespace-nowrap text-center text-[10px] font-bold leading-tight tracking-tighter text-[var(--desk-paper)] [text-shadow:1px_1px_0_var(--desk-ink)]">
-                  {MINI_LABEL[k]}
-                </span>
-              </motion.button>
-            ))}
-          </div>
-          <div className="flex shrink-0 gap-1 p-1">
+          {/* ミニは下の「カウンターのミニ」の層に自由配置で描く。ここはその場所の確保だけ */}
+          <div className="min-h-0 flex-1" />
+          <div className="flex shrink-0 gap-1 p-1" style={{ height: COUNTER_BUTTONS_H }}>
             <button
               type="button"
               onClick={stage === "done" ? next : call}
@@ -831,7 +849,7 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
                 initial={{ y: "100%" }}
                 animate={{ y: "0%" }}
                 transition={{ type: "tween", duration: 1.1, ease: "linear" }}
-                className="citation-slip absolute inset-x-1.5 bottom-12 z-20 p-1.5 text-[var(--desk-ink)]"
+                className="citation-slip absolute inset-x-1.5 bottom-12 z-[30] p-1.5 text-[var(--desk-ink)]"
               >
                 <p className="font-pixel text-[13px] font-bold tracking-widest">指導票</p>
                 <p className="text-[13px] leading-snug">
@@ -842,6 +860,45 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
             )}
           </AnimatePresence>
         </section>
+
+        {/* カウンターのミニ：PixelLab のイラスト＋小さな名前。机と同じく自由な位置に置ける（最後に触ったものが手前）。
+            置かれるとき少し回転して落ちる。つかんで窓口・カウンターの上を動かしている間もこの姿 */}
+        {size.w > 0 && (
+          <div className="pointer-events-none absolute left-0 z-20" style={{ top: glassH, width: dl, height: miniArea(size).h }}>
+            {COUNTER_ORDER.filter((k) => docs[k].place === "counter").map((k) => {
+              const i = COUNTER_ORDER.indexOf(k);
+              const at = docs[k].mini ?? miniSlot(i, size);
+              const held = drag?.moved && drag.key === k;
+              return (
+                <motion.button
+                  key={k}
+                  type="button"
+                  initial={{ y: -22, opacity: 0, rotate: -8 }}
+                  animate={{ y: 0, opacity: 1, rotate: held ? 0 : [-3, 2, -2, 3, -1, 2, -3, 1][i % 8] }}
+                  transition={{ type: "spring", stiffness: 420, damping: 18 }}
+                  onPointerDown={(e) => startDrag(k, e, true)}
+                  className="pointer-events-auto absolute flex touch-none flex-col items-center justify-start overflow-visible"
+                  style={{
+                    left: at.x,
+                    top: at.y,
+                    width: MINI_W,
+                    height: MINI_H,
+                    zIndex: docs[k].z,
+                    filter: held ? "drop-shadow(6px 9px 0 rgba(0,0,0,0.35))" : undefined,
+                  }}
+                  aria-label={`${MINI_LABEL[k]}を机へ出す`}
+                  title={MINI_LABEL[k]}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element -- ピクセル絵のミニ（PixelLab） */}
+                  <img src={asset(`/desk/minis/${k}.png`)} alt="" width={MINI_IMG} height={MINI_IMG} className="pixelated pointer-events-none -my-2 max-w-none drop-shadow-[2px_2px_0_rgba(0,0,0,0.45)]" draggable={false} />
+                  <span className="font-pixel pointer-events-none whitespace-nowrap text-center text-[10px] font-bold leading-tight tracking-tighter text-[var(--desk-paper)] [text-shadow:1px_1px_0_var(--desk-ink)]">
+                    {MINI_LABEL[k]}
+                  </span>
+                </motion.button>
+              );
+            })}
+          </div>
+        )}
 
         {/* 机 */}
         <section className={`desk-surface absolute top-0 ${s.inspecting ? "is-inspecting" : ""}`} style={{ left: dl, width: dw, height: size.h }} aria-label="机" />
