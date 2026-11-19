@@ -3,7 +3,7 @@
   "palette": "palette.json",
   "generated_on": "2026-11-18",
   "plan": "Pixel Apprentice（Tier 1）",
-  "total_generations": 250,
+  "total_generations": 254,
   "not_generated": [
     {
       "what": "UI枠の9スライス",
@@ -630,6 +630,18 @@
       "generations": 5,
       "generated_on": "2026-11-19",
       "role": "カウンターのミニ"
+    },
+    {
+      "path": "public/desk/walk/walk_east.png",
+      "tool": "create_character（v3, view=side, 96px）+ animate_character（template: walking, east）",
+      "size": "96x96 × 6コマ（横に並べた1枚）",
+      "character_id": "303383d2-1931-44cc-829c-70a5198fbac3",
+      "animation_job_id": "34b55347-3842-4711-aae0-89a2cfebfe4c",
+      "prompt": "ordinary adult Japanese person of average build in plain casual clothes (simple jacket and trousers), short neutral hairstyle, no accessories, no bag, plain clear silhouette",
+      "generations": 4,
+      "generated_on": "2026-11-19",
+      "postprocess": "指示に反して描かれたリュックを、背中の線（x<39、y=32〜61）より後ろの画素を消して取り除いた（黒いシルエットで見せるため）",
+      "role": "全員共通の移動用アニメーション（改善計画4 段階4）。黒いシルエットで表示する"
     }
   ],
   "regenerated_on": "2026-11-19（改善計画3：booth.png と suzuki の3枚を作り直し、旧画像は old/ に退避）"

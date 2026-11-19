@@ -157,7 +157,7 @@
   }
 }
 .entrant-walkout {
-  animation: entrant-walkout 700ms steps(7, end) 200ms both;
+  animation: entrant-walkout 700ms steps(7, end) both;
 }
 @keyframes entrant-walkout {
   from {
@@ -334,4 +334,19 @@
   border-radius: 4px 4px 2px 2px;
   background: linear-gradient(180deg, #e3e1e8, #8f8c99);
   box-shadow: 0 0 0 2px var(--desk-ink), 2px 3px 0 rgba(0, 0, 0, 0.35);
+}
+
+/* 全員共通の歩きアニメ（改善計画4 段階4）：横に並んだコマを順に送る。コマ数・速さは Entrant.tsx の style で指定 */
+.walk-sprite {
+  background-repeat: no-repeat;
+  animation-name: walk-cycle;
+  animation-iteration-count: infinite;
+}
+@keyframes walk-cycle {
+  from {
+    background-position-x: 0%;
+  }
+  to {
+    background-position-x: 100%;
+  }
 }
