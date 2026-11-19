@@ -1,17 +1,17 @@
 "use client";
 
-import { OrientationButton } from "@/components/ui/OrientationButton";
 import { TAGLINE, TITLE } from "@/lib/desk/story";
 import { asset } from "@/lib/basePath";
 import { useEffect } from "react";
 import { preloadSounds } from "@/lib/desk/sfx";
 import { SoundToggle } from "./SoundToggle";
+import { DeskOrientationButton } from "./DeskOrientationButton";
 
 interface Props {
   onStart: () => void;
 }
 
-// タイトル。スマホは横向きを案内する（既存の OrientationButton を流用）
+// タイトル。スマホは横向きを案内する（/desk 用の DeskOrientationButton。全画面・固定の後に拡大率を 1 に戻す）
 export function TitleScreen({ onStart }: Props) {
   // 音を先に読み込む（無いファイルは無音で続行）
   useEffect(() => preloadSounds(), []);
@@ -35,7 +35,7 @@ export function TitleScreen({ onStart }: Props) {
         はじめる
       </button>
       <div className="flex flex-wrap items-center justify-center gap-2">
-        <OrientationButton dir="landscape" />
+        <DeskOrientationButton />
         <SoundToggle />
       </div>
     </main>

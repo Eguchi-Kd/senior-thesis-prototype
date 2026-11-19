@@ -10,6 +10,7 @@ import { EndingScreen } from "@/components/desk/EndingScreen";
 import { FinalResult } from "@/components/desk/FinalResult";
 import { DebugLogPanel } from "@/components/desk/DebugLogPanel";
 import { OrientationGuard } from "@/components/desk/OrientationGuard";
+import { useViewportGuard } from "@/components/desk/DeskOrientationButton";
 import { buildDayPlans, scenarioForCase } from "@/lib/desk/days";
 import { toCase } from "@/lib/desk/scenarioAdapter";
 import { INITIAL_TRUST } from "@/lib/desk/scoring";
@@ -45,6 +46,8 @@ export default function DeskClient() {
       trust: t === null ? null : Number(t),
     });
   }, []);
+  // 横向きボタン・回転の後に拡大されたままになったら、拡大率を 1 に戻す（Android の Chrome 対策）
+  useViewportGuard();
 
   if (!query) return null;
   const single = query.caseId !== null && Number.isFinite(query.caseId);

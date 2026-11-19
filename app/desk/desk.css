@@ -20,6 +20,8 @@
   background: var(--desk-shadow);
   color: var(--desk-paper);
   min-height: 100dvh;
+  /* 横にはみ出す要素があると、スマホのブラウザが画面を縮小・拡大して合わせようとするので切る */
+  overflow-x: clip;
 }
 
 @media (min-width: 1024px) {
