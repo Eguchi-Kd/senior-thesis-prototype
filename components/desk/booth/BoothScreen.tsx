@@ -19,12 +19,10 @@ import { impulseFrom, isResting, materialOf, releaseVelocity, step, tiltFor, typ
 import {
   COUNTER_BUTTONS_H,
   COUNTER_ORDER,
-  MINI_H,
-  MINI_IMG,
   MINI_LABEL,
-  MINI_W,
   clampMini,
   miniArea,
+  miniSize,
   miniSlot,
   STAMP_BAR_H,
   STAMP_TAB_W,
@@ -341,8 +339,9 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
           if (d[k].place === "counter") {
             // カウンターの上のミニ：ミニを置ける範囲の中で滑る（傾けない）
             const a = miniArea(sz);
+            const ms = miniSize(sz);
             const at = d[k].mini ?? { x: 0, y: 0 };
-            const mb = step({ x: at.x, y: at.y, vx: v.vx, vy: v.vy }, dt, m, { minX: 0, maxX: a.w - MINI_W, minY: 0, maxY: a.h - MINI_H });
+            const mb = step({ x: at.x, y: at.y, vx: v.vx, vy: v.vy }, dt, m, { minX: 0, maxX: a.w - ms.w, minY: 0, maxY: a.h - ms.h });
             if (isResting(mb)) sliding.current.delete(k);
             else sliding.current.set(k, { vx: mb.vx, vy: mb.vy });
             nd[k] = { ...d[k], mini: { x: mb.x, y: mb.y } };
@@ -393,8 +392,9 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
     // ミニの位置（つかんだ時点）。机の書類をつかんだ場合は、ミニになったときに中央上寄りを持つ
     const gh = Math.round(sizeRef.current.h * 0.5);
     const mp = d.mini ?? miniSlot(COUNTER_ORDER.indexOf(key), sizeRef.current);
-    const mOffX = fromCounter ? p.x - mp.x : MINI_W / 2;
-    const mOffY = fromCounter ? p.y - gh - mp.y : MINI_H / 3;
+    const ms = miniSize(sizeRef.current);
+    const mOffX = fromCounter ? p.x - mp.x : ms.w / 2;
+    const mOffY = fromCounter ? p.y - gh - mp.y : ms.h / 3;
     const t0 = performance.now();
     const dr: Drag = { key, pointerId: e.pointerId, offX, offY, mOffX, mOffY, startX: p.x, startY: p.y, px: p.x, py: p.y, moved: false, fromCounter, samples: [{ x: p.x, y: p.y, t: t0 }] };
     dragRef.current = dr;
@@ -688,6 +688,7 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
   const dl = deskLeft(size);
   const dw = deskWidth(size);
   const glassH = Math.round(size.h * 0.5);
+  const mini = miniSize(size);
   const anyOnDesk = ALL_KEYS.some((k) => docs[k].place === "desk" && k !== "bulletin");
   const heading = caseData.isPractice ? "練習" : `${day}日目　案件 ${indexInDay}/${casesInDay}`;
   const expression = stage === "returned" && log && !caseData.isPractice ? (log.correct ? "happy" : "upset") : "neutral";
@@ -884,8 +885,8 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
                   style={{
                     left: at.x,
                     top: at.y,
-                    width: MINI_W,
-                    height: MINI_H,
+                    width: mini.w,
+                    height: mini.h,
                     zIndex: docs[k].z,
                     filter: held ? "drop-shadow(6px 9px 0 rgba(0,0,0,0.35))" : undefined,
                   }}
@@ -893,7 +894,7 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
                   title={MINI_LABEL[k]}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element -- ピクセル絵のミニ（PixelLab） */}
-                  <img src={asset(`/desk/minis/${k}.png`)} alt="" width={MINI_IMG} height={MINI_IMG} className="pixelated pointer-events-none -my-2 max-w-none drop-shadow-[2px_2px_0_rgba(0,0,0,0.45)]" draggable={false} />
+                  <img src={asset(`/desk/minis/${k}.png`)} alt="" width={mini.img} height={mini.img} className="pixelated pointer-events-none -my-2 max-w-none drop-shadow-[2px_2px_0_rgba(0,0,0,0.45)]" draggable={false} />
                   <span className="font-pixel pointer-events-none whitespace-nowrap text-center text-[10px] font-bold leading-tight tracking-tighter text-[var(--desk-paper)] [text-shadow:1px_1px_0_var(--desk-ink)]">
                     {MINI_LABEL[k]}
                   </span>

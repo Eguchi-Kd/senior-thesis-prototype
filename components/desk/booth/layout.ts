@@ -24,10 +24,21 @@ export const STAMP_BAR_H = 96;
 export const STAMP_TAB_W = 40;
 /** 相談票を窓口へ渡す演出で、カウンターへ縮むときの縮小率 */
 export const MINI_SCALE = 0.5;
-/** カウンターのミニ（イラスト＋名前）の大きさ。イラストは 72px（改善計画2 の 56px から約30%拡大） */
-export const MINI_IMG = 72;
-export const MINI_W = 72;
-export const MINI_H = 80;
+/** スマホ横向き（舞台の高さがこれ未満）を「コンパクト」として、ミニと書類を小さくする（改善計画4 段階2） */
+export const COMPACT_MAX_H = 480;
+/** コンパクトのときの書類の幅の倍率（文字の大きさは変えない） */
+export const COMPACT_DOC_SCALE = 0.7;
+/** 相談票の最小幅。確信度の丸（44px×5）と押印欄が収まる幅 */
+const SLIP_MIN_W = 248;
+
+export function isCompact(s: StageSize): boolean {
+  return s.h > 0 && s.h < COMPACT_MAX_H;
+}
+
+/** カウンターのミニ（イラスト＋名前）の大きさ。PC は 72px（改善計画3 で拡大）、スマホは以前の 56px */
+export function miniSize(s: StageSize): { img: number; w: number; h: number } {
+  return isCompact(s) ? { img: 56, w: 48, h: 64 } : { img: 72, w: 72, h: 80 };
+}
 /** カウンターの下端のボタン（次の方どうぞ・ヒント）の帯の高さ */
 export const COUNTER_BUTTONS_H = 52;
 
@@ -48,6 +59,14 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), M
 
 /** 書類の幅（机の幅に合わせる） */
 export function docWidth(key: DocKey, s: StageSize): number {
+  const w = baseDocWidth(key, s);
+  if (!isCompact(s)) return w;
+  // スマホ横向きでは幅だけ 70%（文字は 16px のまま。紙は縦に伸びて中をスクロール）。相談票は確信度の丸が収まる幅を保つ
+  const small = Math.round(w * COMPACT_DOC_SCALE);
+  return key === "slip" ? Math.max(small, SLIP_MIN_W) : small;
+}
+
+function baseDocWidth(key: DocKey, s: StageSize): number {
   const dw = deskWidth(s);
   switch (key) {
     case "phone":
@@ -104,18 +123,20 @@ export function paperMaxHeight(y: number, s: StageSize): number {
 
 /** ミニを置ける範囲（カウンターの、ボタンの帯より上）。座標はその左上を原点にする */
 export function miniArea(s: StageSize): { w: number; h: number } {
-  return { w: deskLeft(s), h: Math.max(MINI_H, s.h - Math.round(s.h * 0.5) - COUNTER_BUTTONS_H) };
+  return { w: deskLeft(s), h: Math.max(miniSize(s).h, s.h - Math.round(s.h * 0.5) - COUNTER_BUTTONS_H) };
 }
 
 /** ミニをカウンターの中に収める */
 export function clampMini(x: number, y: number, s: StageSize): { x: number; y: number } {
   const a = miniArea(s);
-  return { x: clamp(x, 0, a.w - MINI_W), y: clamp(y, 0, a.h - MINI_H) };
+  const m = miniSize(s);
+  return { x: clamp(x, 0, a.w - m.w), y: clamp(y, 0, a.h - m.h) };
 }
 
 /** ミニの初期位置（i＝COUNTER_ORDER の順番）。段をずらして並べ、少し重なってもよい */
 export function miniSlot(i: number, s: StageSize): { x: number; y: number } {
   const a = miniArea(s);
+  const { w: MINI_W, h: MINI_H } = miniSize(s);
   const cols = Math.max(2, Math.floor((a.w - 8) / (MINI_W * 0.8)));
   const col = i % cols;
   const row = Math.floor(i / cols);
