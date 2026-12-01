@@ -1,0 +1,271 @@
+"use client";
+
+import { useCallback, useState } from "react";
+import { RatingQuizRunner } from "@/components/ui/RatingQuizRunner";
+import { sampleRatingItems } from "@/lib/research2/testItems";
+import type { LearnKind } from "@/lib/research2/design";
+import { useStudy2SaveStatus } from "@/lib/research2/logger";
+import type { Study2Survey, TlxRecord } from "@/store/study2Store";
+
+// 研究2（/study）のゲーム・資料・テスト以外の画面：同意、テストの説明（＋練習1問）、負荷の評定、アンケート、終了。
+// 文言は試行版。同意の文面は倫理審査で承認されたものに差し替えるまで本実験に使わない（計画 §4）。
+
+const panel = "w-full max-w-2xl rounded-2xl bg-gray-900 p-6 text-gray-100 shadow-xl";
+const primary = "min-h-12 rounded-lg bg-blue-600 px-6 text-lg font-bold text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:bg-gray-700 disabled:text-gray-400";
+
+export function Screen({ children }: { children: React.ReactNode }) {
+  return <main className="flex min-h-dvh items-center justify-center bg-gray-950 px-4 py-8">{children}</main>;
+}
+
+/** 同意（説明書は事前に配布。画面では確認だけ） */
+export function ConsentStep({ group, onAgree }: { group: number; onAgree: () => void }) {
+  const [checked, setChecked] = useState(false);
+  return (
+    <Screen>
+      <div className={panel}>
+        <p className="mb-3 text-right text-xs text-gray-500">実験者確認：グループ {group}</p>
+        <h1 className="text-2xl font-bold">研究への参加の確認</h1>
+        <p className="mt-1 text-sm text-amber-300">【試行版の仮の文面】倫理審査で承認された文面に差し替えてから本実験に使う</p>
+        <ul className="mt-4 list-disc space-y-1.5 pl-6 text-[16px] leading-relaxed text-gray-200">
+          <li>配布した研究の説明書の内容を確認しました。</li>
+          <li>所要時間は約20分です。途中でやめても不利益はありません。</li>
+          <li>回答は名前と結び付けずに保存し、研究の目的にだけ使います。</li>
+          <li>1週間後に、5分ほどの短いテストへのご協力をお願いします（任意）。</li>
+        </ul>
+        <label className="mt-5 flex cursor-pointer items-center gap-3 text-lg">
+          <input type="checkbox" className="h-6 w-6" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
+          上記を確認し、参加に同意します
+        </label>
+        <div className="mt-6 text-right">
+          <button type="button" disabled={!checked} onClick={onAgree} className={primary}>
+            同意して始める →
+          </button>
+        </div>
+      </div>
+    </Screen>
+  );
+}
+
+const PHASE_TEXT = {
+  pre: { title: "テスト（1回目）", lead: "まず、いまの力を確かめるテストです。" },
+  post: { title: "テスト（2回目）", lead: "最後のテストです。1回目とは別の問題が出ます。" },
+  delayed: { title: "テスト（1週間後）", lead: "1週間前と同じ形式のテストです。" },
+} as const;
+
+/** テストの説明。withPractice なら練習1問（記録しない）を解いてから本番へ */
+export function TestIntro({ phase, withPractice, onStart }: { phase: keyof typeof PHASE_TEXT; withPractice: boolean; onStart: () => void }) {
+  const [practicing, setPracticing] = useState(false);
+  const finishPractice = useCallback(() => onStart(), [onStart]);
+  if (practicing) {
+    return <RatingQuizRunner items={[sampleRatingItems[0]]} headerLabel="練習問題（記録しません）" onSubmitOne={() => {}} onComplete={finishPractice} />;
+  }
+  const t = PHASE_TEXT[phase];
+  return (
+    <Screen>
+      <div className={panel}>
+        <h1 className="text-2xl font-bold">{t.title}</h1>
+        <p className="mt-2 text-lg">{t.lead}全部で16問、約4分です。</p>
+        <ol className="mt-4 list-decimal space-y-2 pl-6 text-[16px] leading-relaxed text-gray-200">
+          <li>上の「相談者の控え」と、下の「届いた通知」を見比べます。</li>
+          <li>通知が正常か詐欺かを、6つのボタンから1つ選びます（自信の度合いも一緒に選びます）。</li>
+          <li>続けて、判断の決め手になった行をカードの中から1つクリックします。決め手がなければ「特になし／勘で答えた」を押します。</li>
+        </ol>
+        <p className="mt-4 rounded-lg bg-gray-800 p-3 text-[15px] text-gray-300">
+          連絡先に登録している相手は名前で、登録していない相手は電話番号で表示されます。
+          <br />
+          正解はこのテストの中では表示されません。
+        </p>
+        <div className="mt-6 text-right">
+          {withPractice ? (
+            <button type="button" onClick={() => setPracticing(true)} className={primary}>
+              練習問題を1問解く →
+            </button>
+          ) : (
+            <button type="button" onClick={onStart} className={primary}>
+              はじめる →
+            </button>
+          )}
+        </div>
+      </div>
+    </Screen>
+  );
+}
+
+/** NASA-TLX 素点の6項目（0〜20 の21段階）。performance は左が「良い」 */
+const TLX_ITEMS: { key: keyof Omit<TlxRecord, "at" | "block" | "kind" | "set">; label: string; question: string; low: string; high: string }[] = [
+  { key: "mental", label: "頭を使う負担", question: "考えたり、見比べたり、覚えたりする必要がどれくらいありましたか", low: "低い", high: "高い" },
+  { key: "physical", label: "体を使う負担", question: "クリックやスクロールなど、体を動かす必要がどれくらいありましたか", low: "低い", high: "高い" },
+  { key: "temporal", label: "時間に追われる感じ", question: "時間に追われる感じがどれくらいありましたか", low: "低い", high: "高い" },
+  { key: "performance", label: "できばえ", question: "うまくできたと思いますか", low: "うまくできた", high: "できなかった" },
+  { key: "effort", label: "がんばり", question: "そのできばえのために、どれくらいがんばる必要がありましたか", low: "低い", high: "高い" },
+  { key: "frustration", label: "いらいら・不安", question: "いらいらしたり、不安になったりしましたか", low: "低い", high: "高い" },
+];
+
+const KIND_LABEL: Record<LearnKind, string> = { game: "ゲーム", material: "資料を読む学習" };
+
+/** 学習ブロック直後の負荷の評定 */
+export function TlxForm({ kind, onSubmit }: { kind: LearnKind; onSubmit: (v: Omit<TlxRecord, "at" | "block" | "kind" | "set">) => void }) {
+  const [values, setValues] = useState<Partial<Record<(typeof TLX_ITEMS)[number]["key"], number>>>({});
+  const complete = TLX_ITEMS.every((it) => values[it.key] !== undefined);
+  return (
+    <Screen>
+      <div className="w-full max-w-3xl rounded-2xl bg-gray-900 p-6 text-gray-100 shadow-xl">
+        <h1 className="text-xl font-bold">いま終えた「{KIND_LABEL[kind]}」について</h1>
+        <p className="mt-1 text-sm text-gray-400">それぞれ、当てはまる位置を1つクリックしてください（約30秒）。</p>
+        <div className="mt-4 space-y-4">
+          {TLX_ITEMS.map((it) => (
+            <div key={it.key}>
+              <p className="text-[15px]">
+                <span className="font-bold">{it.label}</span>
+                <span className="text-gray-400">　{it.question}</span>
+              </p>
+              <div className="mt-1 flex items-center gap-2">
+                <span className="w-20 shrink-0 text-right text-xs text-gray-400">{it.low}</span>
+                <div className="flex flex-1" role="radiogroup" aria-label={it.label}>
+                  {Array.from({ length: 21 }, (_, v) => (
+                    <button
+                      key={v}
+                      type="button"
+                      role="radio"
+                      aria-checked={values[it.key] === v}
+                      aria-label={`${v}`}
+                      onClick={() => setValues((o) => ({ ...o, [it.key]: v }))}
+                      className={`h-8 flex-1 border-y border-l border-gray-600 last:border-r ${v === 10 ? "bg-gray-700" : "bg-gray-800"} ${
+                        values[it.key] === v ? "!bg-blue-500" : "hover:bg-gray-600"
+                      }`}
+                    />
+                  ))}
+                </div>
+                <span className="w-20 shrink-0 text-xs text-gray-400">{it.high}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="mt-6 text-right">
+          <button type="button" disabled={!complete} onClick={() => onSubmit(values as Required<typeof values>)} className={primary}>
+            次へ →
+          </button>
+        </div>
+      </div>
+    </Screen>
+  );
+}
+
+function Likert({ label, value, onChange }: { label: string; value: number | null; onChange: (v: number) => void }) {
+  const marks = ["まったく\nそう思わない", "あまり\nそう思わない", "どちらとも\nいえない", "やや\nそう思う", "とても\nそう思う"];
+  return (
+    <div>
+      <p className="text-[15px]">{label}</p>
+      <div className="mt-1 grid grid-cols-5 gap-1.5">
+        {marks.map((m, i) => (
+          <button
+            key={i}
+            type="button"
+            onClick={() => onChange(i + 1)}
+            className={`min-h-12 whitespace-pre-line rounded-lg px-1 text-xs leading-tight ${value === i + 1 ? "bg-blue-600 text-white" : "bg-gray-800 text-gray-300 hover:bg-gray-700"}`}
+          >
+            {m}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** 最後のアンケート（約1分）：方法ごとの楽しさ・分かった感、どちらで学びたいか、自由記述（任意） */
+export function SurveyForm({ onSubmit }: { onSubmit: (s: Omit<Study2Survey, "at">) => void }) {
+  const [v, setV] = useState<{ gameEnjoy: number | null; gameUnderstand: number | null; materialEnjoy: number | null; materialUnderstand: number | null }>({
+    gameEnjoy: null,
+    gameUnderstand: null,
+    materialEnjoy: null,
+    materialUnderstand: null,
+  });
+  const [preference, setPreference] = useState<Study2Survey["preference"] | null>(null);
+  const [comment, setComment] = useState("");
+  const complete = Object.values(v).every((x) => x !== null) && preference !== null;
+  return (
+    <Screen>
+      <div className="w-full max-w-3xl rounded-2xl bg-gray-900 p-6 text-gray-100 shadow-xl">
+        <h1 className="text-xl font-bold">アンケート</h1>
+        <div className="mt-4 grid gap-5 md:grid-cols-2">
+          <section className="space-y-3">
+            <h2 className="font-bold text-amber-300">ゲームで学んだとき</h2>
+            <Likert label="楽しかった" value={v.gameEnjoy} onChange={(x) => setV((o) => ({ ...o, gameEnjoy: x }))} />
+            <Likert label="見分け方が分かったと思う" value={v.gameUnderstand} onChange={(x) => setV((o) => ({ ...o, gameUnderstand: x }))} />
+          </section>
+          <section className="space-y-3">
+            <h2 className="font-bold text-amber-300">資料を読んで学んだとき</h2>
+            <Likert label="楽しかった" value={v.materialEnjoy} onChange={(x) => setV((o) => ({ ...o, materialEnjoy: x }))} />
+            <Likert label="見分け方が分かったと思う" value={v.materialUnderstand} onChange={(x) => setV((o) => ({ ...o, materialUnderstand: x }))} />
+          </section>
+        </div>
+        <p className="mt-5 text-[15px]">また学ぶなら、どちらの方法がよいですか</p>
+        <div className="mt-1 grid grid-cols-3 gap-2">
+          {(
+            [
+              ["game", "ゲーム"],
+              ["material", "資料を読む"],
+              ["either", "どちらでもよい"],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setPreference(key)}
+              className={`min-h-11 rounded-lg ${preference === key ? "bg-blue-600 text-white" : "bg-gray-800 text-gray-300 hover:bg-gray-700"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <label className="mt-5 block text-[15px]">
+          感想があればどうぞ（任意）
+          <textarea value={comment} onChange={(e) => setComment(e.target.value)} rows={2} maxLength={500} className="mt-1 w-full rounded-lg bg-gray-800 p-2 text-gray-100" />
+        </label>
+        <div className="mt-5 text-right">
+          <button
+            type="button"
+            disabled={!complete}
+            onClick={() =>
+              onSubmit({
+                gameEnjoy: v.gameEnjoy!,
+                gameUnderstand: v.gameUnderstand!,
+                materialEnjoy: v.materialEnjoy!,
+                materialUnderstand: v.materialUnderstand!,
+                preference: preference!,
+                comment: comment.trim(),
+              })
+            }
+            className={primary}
+          >
+            送信する →
+          </button>
+        </div>
+      </div>
+    </Screen>
+  );
+}
+
+/** 終了：参加者コードと遅延テストの案内。答え合わせはここでは出さない（遅延テストの後に出す） */
+export function DoneScreen({ code, delayedUrl }: { code: string; delayedUrl: string }) {
+  const status = useStudy2SaveStatus();
+  const sent = status.pending === 0 && status.lastSyncedAt !== null;
+  return (
+    <Screen>
+      <div className={`${panel} text-center`}>
+        <h1 className="text-2xl font-bold">ご協力ありがとうございました</h1>
+        <p className="mt-4 text-gray-300">あなたの参加者コード</p>
+        <p className="mt-1 font-mono text-5xl font-bold tracking-[0.3em] text-amber-300">{code}</p>
+        <p className="mt-3 text-[15px] text-gray-300">このコードを記録用紙に書いてください。1週間後のテストで使います。</p>
+        <p className="mt-4 rounded-lg bg-gray-800 p-3 text-[15px] text-gray-300">
+          1週間後のテスト：<span className="font-mono break-all">{delayedUrl}</span>
+          <br />
+          今日のテストの答えと解説は、1週間後のテストの後にまとめて表示します。
+        </p>
+        <p className={`mt-4 text-sm ${sent ? "text-green-400" : status.lastError ? "text-red-400" : "text-gray-400"}`}>
+          {sent ? "● 回答の送信が完了しました" : status.lastError ? "● 送信に失敗しました。実験者に声をかけてください" : "● 回答を送信しています…"}
+        </p>
+      </div>
+    </Screen>
+  );
+}

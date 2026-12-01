@@ -12,6 +12,18 @@ service cloud.firestore {
       allow read, delete: if false;
     }
 
+    // 研究2（/study）の本実験のセッション：書き込みのみ（閲覧は管理者のみ）。研究1の sessions とは分ける
+    match /study2Sessions/{docId} {
+      allow create, update: if true;
+      allow read, delete: if false;
+    }
+
+    // 研究2の遅延テスト：1回の受験ごとに1件。作成と、同じ受験の追記（merge）のみ
+    match /study2Delayed/{docId} {
+      allow create, update: if true;
+      allow read, delete: if false;
+    }
+
     // 他プレイヤー比較用の匿名集計（人数カウントのみ）。
     // 誰でも読めるが、1人分の加算＝「n と、本編・事後・タイプの区分を1つずつ」を+1する更新だけを許可する。
     match /stats/{statId} {

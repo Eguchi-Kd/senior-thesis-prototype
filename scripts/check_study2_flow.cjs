@@ -1,0 +1,261 @@
+// 研究2（/study・/study/delayed）の通し確認。headless Edge を CDP で操作する（capture_ratingtest.cjs と同じ方式。新しい依存は入れない）。
+// Firestore への通信は遮断する（実データには何も送らない）。
+// 使い方：NEXT_DIST_DIR=.next-claude pnpm dev -p 3123 を起動した状態で
+//         node scripts/check_study2_flow.cjs [baseUrl] [スクリーンショットの出力先]
+// 確かめること：
+//   A. グループ2（資料 → ゲーム）：同意 → 練習1問 → 事前16問（途中で再読み込みして続きから）→ 資料3ページ → 負荷 →
+//      ゲーム（導入・朝の掲示にルール3つ・練習の窓口が出るまで。案件の操作は人が確認する）→ 段階を飛ばす → 負荷 →
+//      事後16問 → アンケート → 終了画面に参加者コード
+//      保存される状態：事前・事後16問ずつ、同じテンプレートの双子が事前と事後で逆、学習条件の付与、資料の表示記録、負荷2回、アンケート
+//   B. 遅延テスト：A のコードを入力 → 練習1問 → 16問 → 答え合わせ16問。出題された表層が事前と同じ
+// 終了コード：不整合があれば 1。
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const WS = require('next/dist/compiled/ws');
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const base = process.argv[2] || 'http://127.0.0.1:3123/senior-thesis-prototype/';
+const outDir = process.argv[3] || path.join(os.tmpdir(), 'study2-flow');
+const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
+const PORT = 9243;
+
+const failures = [];
+const check = (ok, label) => {
+  if (!ok) failures.push(label);
+  console.log(ok ? '  ok ' : '  NG ', label);
+  return ok;
+};
+
+async function main() {
+  fs.mkdirSync(outDir, { recursive: true });
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'study2-edge-'));
+  const proc = spawn(
+    EDGE,
+    ['--headless=new', '--remote-debugging-port=' + PORT, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--user-data-dir=' + profile, 'about:blank'],
+    { windowsHide: true, stdio: 'ignore' },
+  );
+  let ws;
+  const errors = [];
+  try {
+    let targets;
+    for (let i = 0; i < 40; i++) {
+      try {
+        targets = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json();
+        break;
+      } catch {
+        await sleep(250);
+      }
+    }
+    if (!targets) throw Error('browser unavailable');
+    ws = new WS(targets.find((t) => t.type === 'page').webSocketDebuggerUrl);
+    await new Promise((r) => ws.on('open', r));
+    let id = 0;
+    const pending = new Map();
+    const send = (method, params = {}) =>
+      new Promise((resolve, reject) => {
+        const n = ++id;
+        pending.set(n, { resolve, reject });
+        ws.send(JSON.stringify({ id: n, method, params }));
+      });
+    ws.on('message', (raw) => {
+      const m = JSON.parse(raw);
+      if (m.id) {
+        const p = pending.get(m.id);
+        pending.delete(m.id);
+        if (m.error) p.reject(Error(JSON.stringify(m.error)));
+        else p.resolve(m.result);
+      } else if (m.method === 'Runtime.exceptionThrown') {
+        errors.push(m.params.exceptionDetails?.exception?.description ?? m.params.exceptionDetails?.text);
+      }
+    });
+    await send('Page.enable');
+    await send('Runtime.enable');
+    await send('Network.enable');
+    await send('Network.setBlockedURLs', { urls: ['*firestore.googleapis.com*', '*firebase*'] });
+    await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
+
+    const evaluate = async (expression) => {
+      const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+      if (r.exceptionDetails) throw Error(JSON.stringify(r.exceptionDetails.exception?.description ?? r.exceptionDetails));
+      return r.result.value;
+    };
+    const text = () => evaluate('document.body.innerText');
+    const snap = async (name) => {
+      const shot = await send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(outDir, name + '.png'), Buffer.from(shot.data, 'base64'));
+    };
+    // 文字列を含むまで待つ（開発サーバーの初回コンパイルを含む）
+    const waitFor = async (pattern, timeout = 60000) => {
+      const t0 = Date.now();
+      while (Date.now() - t0 < timeout) {
+        const t = await text().catch(() => '');
+        if (pattern.test(t)) return t;
+        await sleep(300);
+      }
+      throw Error('timeout waiting for ' + pattern + '\n--- page ---\n' + (await text().catch(() => '')).slice(0, 400));
+    };
+    const click = async (label, exact = true) => {
+      await evaluate(
+        `(()=>{const want=${JSON.stringify(label)};const b=[...document.querySelectorAll('button')].find(b=>!b.disabled&&(${exact}?b.innerText.trim()===want:b.innerText.includes(want)));if(!b)throw Error('missing button: '+want+' / buttons: '+[...document.querySelectorAll('button')].map(x=>(x.disabled?'[x]':'')+x.innerText.trim().slice(0,12)).join('|')+' / text: '+document.body.innerText.slice(0,120));b.click()})()`,
+      );
+      await sleep(350);
+    };
+    // headless では再読み込み・移動の後にページが「非表示」扱いになり、requestAnimationFrame が止まる
+    // （framer-motion の切り替えが終わらず、古いカードが残る）。実際のブラウザでは起きないので、毎回前面に出す
+    const open = async (url) => {
+      await send('Page.navigate', { url });
+      await sleep(1500);
+      await send('Page.bringToFront');
+    };
+    const state = (key) => evaluate(`JSON.parse(sessionStorage.getItem(${JSON.stringify(key)}) || 'null')?.state`);
+
+    // 評定式テストを n 問解く（評定はばらす。決め手は「特になし」）
+    const ratings = ['確実に正常', 'たぶん詐欺', 'どちらかといえば正常', '確実に詐欺'];
+    const answer = async (n, header) => {
+      for (let i = 0; i < n; i++) {
+        await waitFor(new RegExp(header));
+        await click(ratings[i % ratings.length]);
+        await click('特になし／勘で答えた');
+        await sleep(300);
+      }
+    };
+
+    console.log('A. /study?g=2（資料 → ゲーム）');
+    await open(base + 'study/?g=2&debug=1');
+    await waitFor(/研究への参加の確認/);
+    check(/実験者確認：グループ 2/.test(await text()), '同意画面にグループ番号が出る');
+    await snap('01-consent');
+    await evaluate(`document.querySelector('input[type=checkbox]').click()`);
+    await sleep(200);
+    await click('同意して始める →');
+    await waitFor(/全部で16問/);
+    await snap('02-pre-intro');
+    await click('練習問題を1問解く →');
+    await answer(1, '練習問題');
+    await waitFor(/テスト（1回目）/);
+    await snap('03-pre-item');
+    await answer(5, 'テスト（1回目）');
+    // 途中で再読み込み → 6問目から
+    await send('Page.reload');
+    await sleep(2000);
+    await send('Page.bringToFront');
+    const afterReload = await waitFor(/問 \d+ \/ 16/);
+    check(/問 6 \/ 16/.test(afterReload), '事前テストの途中で再読み込みすると続き（6問目）から再開する');
+    await answer(11, 'テスト（1回目）');
+
+    await waitFor(/スマホ相談窓口の仕事/);
+    const intro = await text();
+    check(/確認ルール/.test(intro) && (intro.match(/照合する|可能性が高い/g) || []).length >= 3, '資料の1ページ目に確認ルール3つ');
+    await snap('04-material-intro');
+    await click('次のページ →');
+    await waitFor(/事例 1/);
+    const m1 = await text();
+    check(/家族|兄/.test(m1) && /答え：/.test(m1), '資料の事例1（組B：S2）に証拠と答えが出る');
+    await snap('05-material-case1');
+    await click('次のページ →');
+    await waitFor(/事例 2/);
+    await snap('06-material-case2');
+    await click('読み終えた →');
+    await waitFor(/いま終えた「資料を読む学習」について/);
+    await snap('07-tlx');
+    await evaluate(`[...document.querySelectorAll('[role=radiogroup]')].forEach((g,i)=>g.children[(i*3)%21].click())`);
+    await sleep(200);
+    await click('次へ →');
+
+    // ゲーム（研究モード）：導入 → 朝の掲示 → 練習の窓口
+    await waitFor(/スキップ|スマホ相談窓口へ/);
+    await snap('08-game-intro');
+    await click('スキップ', false);
+    await waitFor(/窓口だより/);
+    const morning = await text();
+    check(/今日の確認ルール/.test(morning) && !/本日から追加/.test(morning) && !/研修 1 日目/.test(morning), '朝の掲示：ルール3つを「今日の確認ルール」として表示');
+    check((morning.match(/照合する|可能性が高い/g) || []).length >= 3, '朝の掲示：ルールが3つとも出ている');
+    await snap('09-game-morning');
+    await click('窓口を開ける →');
+    await sleep(2500);
+    await snap('10-game-booth');
+    const booth = await text();
+    check(/練習/.test(booth), 'ゲーム：練習の窓口が開く');
+    const desk = await state('scamDetective.desk');
+    check(desk?.studyMode === true && JSON.stringify(desk?.caseOrder) === '[1,101]', 'ゲーム：研究モード・組A（S1・S101）で始まっている');
+    // 案件の操作（書類・照合・スタンプ）は人が確認する。ここでは段階を飛ばす
+    await click('段階を飛ばす');
+    await waitFor(/いま終えた「ゲーム」について/);
+    await evaluate(`[...document.querySelectorAll('[role=radiogroup]')].forEach((g,i)=>g.children[(i*5)%21].click())`);
+    await sleep(200);
+    await click('次へ →');
+
+    await waitFor(/最後のテストです/);
+    await click('はじめる →');
+    await answer(16, 'テスト（2回目）');
+    await waitFor(/アンケート/);
+    await snap('11-survey');
+    await evaluate(`(()=>{const pick=(t)=>[...document.querySelectorAll('button')].filter(b=>b.innerText.replace(/\\n/g,'')===t);pick('ややそう思う').forEach(b=>b.click());})()`);
+    await sleep(200);
+    await click('ゲーム');
+    await click('送信する →');
+    const done = await waitFor(/参加者コード/);
+    await snap('12-done');
+    const code = (done.match(/\n([1-4][A-Z2-9]{5})\n/) || [])[1];
+    check(!!code && code[0] === '2', `終了画面に参加者コード（先頭がグループ番号）：${code}`);
+
+    const s = await state('scamDetective.study2');
+    check(s.phase === 'done' && s.completed, '段階が done・完了フラグ');
+    check(s.preTest.length === 16 && s.postTest.length === 16, `事前 ${s.preTest.length}・事後 ${s.postTest.length} 問を記録`);
+    check(new Set(s.preTest.map((a) => a.twinId)).size === 16, '事前：16テンプレートが1回ずつ');
+    const pre = Object.fromEntries(s.preTest.map((a) => [a.twinId, a.questionId]));
+    check(s.postTest.every((a) => pre[a.twinId] && pre[a.twinId] !== a.questionId), '同じテンプレートの双子が事前と事後で逆');
+    const gameTactics = new Set(s.preTest.filter((a) => a.condition === 'game').map((a) => a.tactic));
+    check(gameTactics.size === 2 && gameTactics.has('delivery') && gameTactics.has('warning'), 'グループ2：宅配・警告がゲーム、家族・アカウントが資料');
+    check(s.materialBlock?.set === 'B' && s.materialBlock.views.length === 3, `資料の表示記録 ${s.materialBlock?.views.length} ページ（組B）`);
+    check(s.tlx.length === 2 && s.tlx[0].kind === 'material' && s.tlx[1].kind === 'game', '負荷の評定がブロックごとに2回（資料 → ゲーム）');
+    check(s.survey?.preference === 'game' && s.survey.gameEnjoy === 4, 'アンケートを記録');
+    check(['consent', 'preIntro', 'pre', 'block1', 'tlx1', 'block2', 'tlx2', 'postIntro', 'post', 'survey', 'done'].every((k) => typeof s.phaseTimes[k] === 'number'), '各段階の開始時刻を記録');
+    check(s.preTest.every((a) => a.reactionTimeMs >= 0 && a.position >= 1), '反応時間と出題位置を記録');
+
+    console.log('B. /study/delayed');
+    await open(base + 'study/delayed/');
+    await waitFor(/1週間後のテスト/);
+    await evaluate(`(()=>{const i=document.querySelector('input');const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(i,${JSON.stringify((code || '').toLowerCase())});i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+    await sleep(200);
+    await click('次へ →');
+    await waitFor(/1週間前と同じ形式/);
+    await click('練習問題を1問解く →');
+    await answer(1, '練習問題');
+    await answer(16, 'テスト（1週間後）');
+    const review = await waitFor(/全問の答えと見分け方/);
+    await snap('13-delayed-review');
+    check((review.match(/見分け方：/g) || []).length === 16, '答え合わせに16問');
+    const d = await state('scamDetective.study2Delayed');
+    check(d.answers.length === 16, `遅延 ${d.answers.length} 問を記録`);
+    check(d.answers.every((a) => pre[a.twinId] === a.questionId), '遅延の表層が事前と同じ');
+    check(d.answers.every((a, i) => a.condition === s.preTest.find((p) => p.twinId === a.twinId).condition), '遅延の学習条件が本実験と同じ');
+
+    check(errors.length === 0, `ページの未処理例外 ${errors.length} 件${errors.length ? '：' + errors[0] : ''}`);
+  } catch (e) {
+    if (errors.length) console.error('ページの例外:', errors.slice(0, 3));
+    throw e;
+  } finally {
+    try {
+      ws && ws.close();
+    } catch {}
+    proc.kill();
+    await sleep(500);
+    try {
+      fs.rmSync(profile, { recursive: true, force: true });
+    } catch {}
+  }
+  console.log(`スクリーンショット：${outDir}`);
+  if (failures.length) {
+    console.error(`NG ${failures.length} 件`);
+    process.exit(1);
+  }
+  console.log('通し確認 OK');
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

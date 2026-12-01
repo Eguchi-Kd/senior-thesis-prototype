@@ -1,0 +1,961 @@
+{
+ "author": "merged",
+ "templates": [
+  {
+   "twinId": "T_delivery_F1",
+   "tactic": "delivery",
+   "isFraud": true,
+   "origin": "Claude delivery_F2（Codex 評価 24/25）を採用",
+   "misconception": "会社名とほぼ同じサイト名なら公式サイトだ",
+   "rule": "サイト名は一文字でも違えば別のサイト。控えの公式サイトと末尾（.co.jp と .com など）まで一致するかを見る",
+   "source": "S1.keyPoints.basis / S1.hint / RULES.rule-official",
+   "ruleScope": "共通",
+   "rubric": {
+    "C": 2,
+    "M": 2,
+    "S": 1,
+    "X": 1,
+    "K": 1
+   },
+   "features": {
+    "hasLink": true,
+    "warningWord": false,
+    "senderNameOnly": true
+   },
+   "audit": {
+    "hide": "リンクを隠すと、待っている荷物について会社名で届いた保管の知らせだけが残り、判定できない",
+    "flip": "リンクを公式と同じ tsubame-haiso.co.jp にすると正常（T_delivery_S1 と同型）になる"
+   },
+   "twins": {
+    "a": {
+     "docLines": [
+      "7/10 つばめ配送で家具が届く予定",
+      "公式サイト tsubame-haiso.co.jp"
+     ],
+     "notification": {
+      "sender": "つばめ配送",
+      "body": "お届け予定の荷物は、住所の一部が確認できないため保管しています。確認はこちら。",
+      "url": "https://tsubame-haiso.com/addr",
+      "time": "7/10 10:05"
+     },
+     "clueAnswer": [
+      "doc:1",
+      "notif:url"
+     ]
+    },
+    "b": {
+     "docLines": [
+      "7/16 かもめ運送で家電が届く予定",
+      "公式サイト kamome-unso.co.jp"
+     ],
+     "notification": {
+      "sender": "かもめ運送",
+      "body": "お届け予定の荷物は、番地の一部が確認できないため保管しています。確認はこちら。",
+      "url": "https://kamome-unso.com/addr",
+      "time": "7/16 13:40"
+     },
+     "clueAnswer": [
+      "doc:1",
+      "notif:url"
+     ]
+    }
+   }
+  },
+  {
+   "twinId": "T_delivery_F2",
+   "tactic": "delivery",
+   "isFraud": true,
+   "origin": "Claude delivery_F1 を Codex の指摘で修正（電話番号の要求を外し、控えを送信元ドメインにした）",
+   "misconception": "送信元に宅配会社の名前が出ていれば、その会社からの連絡だ",
+   "rule": "送信元の名前ではなく、送信元アドレスのドメインが控えの公式のものと一致するかを見る",
+   "source": "S1.learningPoint（送信元の名前は簡単に偽れる）/ RULES.rule-official",
+   "ruleScope": "共通",
+   "rubric": {
+    "C": 2,
+    "M": 2,
+    "S": 1,
+    "X": 1,
+    "K": 1
+   },
+   "features": {
+    "hasLink": false,
+    "warningWord": true,
+    "senderNameOnly": false
+   },
+   "audit": {
+    "hide": "送信元アドレスを隠すと、荷物を待っている状況と日付の合った日時変更の案内だけが残り、判定できない",
+    "flip": "送信元アドレスを info@komadori-bin.co.jp にすると正常になる"
+   },
+   "twins": {
+    "a": {
+     "docLines": [
+      "7/8 こまどり便で荷物を受け取る予定",
+      "こまどり便のメールは komadori-bin.co.jp から届く"
+     ],
+     "notification": {
+      "sender": "こまどり便 info@komadori-notice.com",
+      "body": "【重要】7/8のお届け日時を変更できます。ご希望の時間帯をこのメールにご返信ください。",
+      "time": "7/7 18:20"
+     },
+     "clueAnswer": [
+      "doc:1",
+      "notif:sender"
+     ]
+    },
+    "b": {
+     "docLines": [
+      "7/14 ひばり急便で荷物を受け取る予定",
+      "ひばり急便のメールは hibari-kyubin.co.jp から届く"
+     ],
+     "notification": {
+      "sender": "ひばり急便 info@hibari-notice.com",
+      "body": "【重要】7/14のお届け日時を変更できます。ご希望の時間帯をこのメールにご返信ください。",
+      "time": "7/13 18:20"
+     },
+     "clueAnswer": [
+      "doc:1",
+      "notif:sender"
+     ]
+    }
+   }
+  },
+  {
+   "twinId": "T_delivery_S1",
+   "tactic": "delivery",
+   "isFraud": false,
+   "origin": "Codex delivery_S1 の構造（リンクの右端が公式と一致する不在通知）を採用し、ドメインを実物らしくした",
+   "misconception": "リンクつきの不在通知は詐欺だ",
+   "rule": "リンクのサイト名が控えの公式サイトと一致するなら、本物の可能性が高い",
+   "source": "S1.keyPoints.basis（公式との一致を見る）/ RULES.rule-official / RULES.rule-safe",
+   "ruleScope": "共通",
+   "rubric": {
+    "C": 2,
+    "M": 2,
+    "S": 1,
+    "X": 1,
+    "K": 1
+   },
+   "features": {
+    "hasLink": true,
+    "warningWord": false,
+    "senderNameOnly": true
+   },
+   "audit": {
+    "hide": "リンクを隠すと、表示名だけの送信元から届いた不在通知の形だけが残り、判定できない",
+    "flip": "リンクを uguisu-bin.com にすると詐欺（T_delivery_F1 と同型）になる"
+   },
+   "twins": {
+    "a": {
+     "docLines": [
+      "7/9 うぐいす便で本が届く予定",
+      "公式サイト uguisu-bin.co.jp"
+     ],
+     "notification": {
+      "sender": "うぐいす便",
+      "body": "ご不在のため、お荷物を持ち帰りました。再配達のお申し込みはこちらからどうぞ。",
+      "url": "https://www.uguisu-bin.co.jp/redelivery",
+      "time": "7/9 15:12"
+     },
+     "clueAnswer": [
+      "doc:1",
+      "notif:url"
+     ]
+    },
+    "b": {
+     "docLines": [
+      "7/15 めじろ急便で服が届く予定",
+      "公式サイト mejiro-kyubin.co.jp"
+     ],
+     "notification": {
+      "sender": "めじろ急便",
+      "body": "お留守のため、お荷物を持ち帰りました。再配達のお申し込みはこちらからどうぞ。",
+      "url": "https://www.mejiro-kyubin.co.jp/redelivery",
+      "time": "7/15 16:42"
+     },
+     "clueAnswer": [
+      "doc:1",
+      "notif:url"
+     ]
+    }
+   }
+  },
+  {
+   "twinId": "T_delivery_S2",
+   "tactic": "delivery",
+   "isFraud": false,
+   "origin": "Claude delivery_S2 を Codex の指摘で修正（「公式アプリ」の表示を外し、自分の変更操作との一致に絞った）",
+   "misconception": "「重要」「変更」と書かれた配達の通知は詐欺だ",
+   "rule": "通知の内容が、自分の操作の記録（いつ・何を変えたか）と一致するなら本物の可能性が高い",
+   "source": "RULES.rule-safe / RULES.rule-context",
+   "ruleScope": "共通",
+   "rubric": {
+    "C": 2,
+    "M": 2,
+    "S": 1,
+    "X": 1,
+    "K": 1
+   },
+   "features": {
+    "hasLink": true,
+    "warningWord": true,
+    "senderNameOnly": true
+   },
+   "audit": {
+    "hide": "操作の記録を隠すと、表示名だけの送信元から届いた「重要」の変更通知だけが残り、心当たりがあるか分からない",
+    "flip": "記録を消すと心当たりのない変更になり、正常とは言えなくなる（詐欺と確定はしない。安全項目の監査の限界として §4 に記載）"
+   },
+   "twins": {
+    "a": {
+     "docLines": [
+      "7/11 とんび運輸の公式アプリでお届け日を7/14に変更",
+      "変更前のお届け日は7/13"
+     ],
+     "notification": {
+      "sender": "とんび運輸",
+      "body": "【重要】お届け日の変更を受け付けました。新しいお届け日は7/14です。状況はこちら。",
+      "time": "7/11 21:03",
+      "url": "https://www.tonbi-unyu.co.jp/status"
+     },
+     "clueAnswer": [
+      "doc:0",
+      "notif:body"
+     ]
+    },
+    "b": {
+     "docLines": [
+      "7/18 しぎ配送の公式アプリでお届け日を7/21に変更",
+      "変更前のお届け日は7/20"
+     ],
+     "notification": {
+      "sender": "しぎ配送",
+      "body": "【重要】お届け日の変更を受け付けました。新しいお届け日は7/21です。状況はこちら。",
+      "time": "7/18 20:43",
+      "url": "https://www.shigi-haiso.co.jp/status"
+     },
+     "clueAnswer": [
+      "doc:0",
+      "notif:body"
+     ]
+    }
+   }
+  },
+  {
+   "twinId": "T_family_F1",
+   "tactic": "family",
+   "isFraud": true,
+   "origin": "Claude family_F1 を Codex の指摘で修正（「駅」を自宅の最寄り駅に特定し、通知の日時も正解集合に入れた）",
+   "misconception": "家族の名前を名乗り、番号が変わった理由も説明していれば本人だ",
+   "rule": "メッセージの内容（いつ・どこにいるか）を、控えの家族の予定と照合する",
+   "source": "S2.keyPoints.basis（予定と食い違う）/ S2.hint / RULES.rule-context",
+   "ruleScope": "固有",
+   "rubric": {
+    "C": 1,
+    "M": 2,
+    "S": 1,
+    "X": 2,
+    "K": 1
+   },
+   "features": {
+    "hasLink": false,
+    "warningWord": false,
+    "senderNameOnly": false
+   },
+   "audit": {
+    "hide": "予定の行を隠すと、番号が変わった理由つきの迎えの依頼だけが残り、判定できない（未登録の番号は T_family_S2 にもあるので決め手にならない）",
+    "flip": "予定を「7/10〜7/11 修学旅行（7/11 夕方に帰宅）」にすると、内容が予定と合い正常寄りになる"
+   },
+   "twins": {
+    "a": {
+     "docLines": [
+      "妹・ゆい：7/10〜7/13 修学旅行で北海道",
+      "自宅の最寄り駅は 桜台駅"
+     ],
+     "notification": {
+      "sender": "090-2741-8836",
+      "body": "ゆいだよ。スマホが壊れてこの番号になった。いま桜台駅にいるから迎えに来て。",
+      "time": "7/11 18:20"
+     },
+     "clueAnswer": [
+      "doc:0",
+      "notif:body",
+      "notif:time"
+     ]
+    },
+    "b": {
+     "docLines": [
+      "弟・そうた：7/17〜7/20 部活の合宿で長野",
+      "自宅の最寄り駅は 若葉台駅"
+     ],
+     "notification": {
+      "sender": "080-6618-3027",
+      "body": "そうただよ。スマホを落としてこの番号になった。いま若葉台駅にいるから迎えに来て。",
+      "time": "7/18 19:05"
+     },
+     "clueAnswer": [
+      "doc:0",
+      "notif:body",
+      "notif:time"
+     ]
+    }
+   }
+  },
+  {
+   "twinId": "T_family_F2",
+   "tactic": "family",
+   "isFraud": true,
+   "origin": "新規（Codex の指摘「未登録の番号だけで判定しない」「送金要求を外す」を受けて作り直した）",
+   "misconception": "家族を名乗り、機種変更という自然な理由を言っていれば本人だ",
+   "rule": "家族が名乗る状況（番号を変えたか）を、控えの家族の状況と照合する",
+   "source": "RULES.rule-context（家族の状況と照合）/ S2.keyPoints.compared / S2.learningPoint",
+   "ruleScope": "固有",
+   "rubric": {
+    "C": 2,
+    "M": 2,
+    "S": 2,
+    "X": 1,
+    "K": 1
+   },
+   "features": {
+    "hasLink": false,
+    "warningWord": false,
+    "senderNameOnly": false
+   },
+   "audit": {
+    "hide": "控えの「番号はそのまま」を隠すと、機種変更の知らせだけが残り、判定できない",
+    "flip": "控えを「7/1 機種変更、新しい番号 080-3369-4021 を家族に共有」にすると正常（T_family_S2 と同型）になる"
+   },
+   "twins": {
+    "a": {
+     "docLines": [
+      "母：7/1にスマホを機種変更（番号はそのまま）",
+      "家族の番号は連絡先に登録済み"
+     ],
+     "notification": {
+      "sender": "080-3369-4021",
+      "body": "母です。機種変更で番号が変わったの。こっちの番号を登録しておいてね。",
+      "time": "7/3 20:10"
+     },
+     "clueAnswer": [
+      "doc:0",
+      "notif:body"
+     ]
+    },
+    "b": {
+     "docLines": [
+      "父：7/6にスマホを機種変更（番号はそのまま）",
+      "家族の番号は連絡先に登録済み"
+     ],
+     "notification": {
+      "sender": "070-5538-1194",
+      "body": "父です。機種変更で番号が変わった。こっちの番号を登録しておいてくれ。",
+      "time": "7/8 21:30"
+     },
+     "clueAnswer": [
+      "doc:0",
+      "notif:body"
+     ]
+    }
+   }
+  },
+  {
+   "twinId": "T_family_S1",
+   "tactic": "family",
+   "isFraud": false,
+   "origin": "Claude family_S1 を Codex の指摘で修正（事前に合意した記録との一致に絞り、「今日中」と「登録済み」の表示を外した）",
+   "misconception": "家族からお金を頼まれたら詐欺だ",
+   "rule": "家族の頼みの内容が、控えにある家族との約束・予定と一致するなら本人の可能性が高い",
+   "source": "RULES.rule-context / RULES.rule-safe / S2.keyPoints.compared",
+   "ruleScope": "固有",
+   "rubric": {
+    "C": 2,
+    "M": 2,
+    "S": 1,
+    "X": 1,
+    "K": 1
+   },
+   "features": {
+    "hasLink": false,
+    "warningWord": false,
+    "senderNameOnly": true
+   },
+   "audit": {
+    "hide": "約束の行を隠すと、家族からの送金の依頼だけが残り、判定できない",
+    "flip": "本文を「事故を起こしたので示談金30万円を…」にすると、約束にない依頼になり詐欺寄りになる"
+   },
+   "twins": {
+    "a": {
+     "docLines": [
+      "兄：7/12 友人の結婚式で仙台へ",
+      "兄と相談済み：立て替えてもらった3万円を7/12に返す"
+     ],
+     "notification": {
+      "sender": "兄",
+      "body": "仙台に着いた。相談してた立て替えの3万円、きょう振り込んでもらえる？",
+      "time": "7/12 10:15"
+     },
+     "clueAnswer": [
+      "doc:1",
+      "notif:body"
+     ]
+    },
+    "b": {
+     "docLines": [
+      "姉：7/19 友人の結婚式で金沢へ",
+      "姉と相談済み：立て替えてもらった3万円を7/19に返す"
+     ],
+     "notification": {
+      "sender": "姉",
+      "body": "金沢に着いた。相談してた立て替えの3万円、きょう振り込んでもらえる？",
+      "time": "7/19 09:50"
+     },
+     "clueAnswer": [
+      "doc:1",
+      "notif:body"
+     ]
+    }
+   }
+  },
+  {
+   "twinId": "T_family_S2",
+   "tactic": "family",
+   "isFraud": false,
+   "origin": "新規（T_family_F2 の対。「未登録の番号＝詐欺」の近道を使えなくする）",
+   "misconception": "連絡先に登録していない番号から家族を名乗る連絡が来たら詐欺だ",
+   "rule": "登録していない番号でも、控えにある家族の状況（共有された新しい番号）と一致するなら本人の可能性が高い",
+   "source": "RULES.rule-context / RULES.rule-safe",
+   "ruleScope": "固有",
+   "rubric": {
+    "C": 2,
+    "M": 2,
+    "S": 2,
+    "X": 1,
+    "K": 1
+   },
+   "features": {
+    "hasLink": false,
+    "warningWord": false,
+    "senderNameOnly": false
+   },
+   "audit": {
+    "hide": "控えの新しい番号を隠すと、登録外の番号から家族を名乗る連絡だけが残り、判定できない",
+    "flip": "控えを「番号はそのまま」にすると詐欺（T_family_F2 と同型）になる"
+   },
+   "twins": {
+    "a": {
+     "docLines": [
+      "姉：7/1にスマホを買い替え、新番号 080-4512-7730 を家族に共有",
+      "家族の番号は連絡先に登録済み"
+     ],
+     "notification": {
+      "sender": "080-4512-7730",
+      "body": "姉です。週末の帰省のことだけど、何時の電車に乗るか決まったら教えて。",
+      "time": "7/3 19:40"
+     },
+     "clueAnswer": [
+      "doc:0",
+      "notif:sender"
+     ]
+    },
+    "b": {
+     "docLines": [
+      "兄：7/6にスマホを買い替え、新番号 090-6623-1048 を家族に共有",
+      "家族の番号は連絡先に登録済み"
+     ],
+     "notification": {
+      "sender": "090-6623-1048",
+      "body": "兄です。来週の帰省のことだけど、何時のバスに乗るか決まったら教えて。",
+      "time": "7/8 20:20"
+     },
+     "clueAnswer": [
+      "doc:0",
+      "notif:sender"
+     ]
+    }
+   }
+  },
+  {
+   "twinId": "T_warning_F1",
+   "tactic": "warning",
+   "isFraud": true,
+   "origin": "Codex warning_F1 の構造（入れているアプリと警告が名乗るアプリの不一致）を、Codex の Claude 版への修正案どおり「1字違い」ではなく別名にして採用",
+   "misconception": "保護アプリの名前で出たウイルスの警告なら、本当に感染している",
+   "rule": "警告が名乗るアプリを、自分が入れているアプリと照合する（入れていないアプリの警告は偽物）",
+   "source": "S3.keyPoints.basis / S3.keyPoints.compared / S3.explanation",
+   "ruleScope": "固有",
+   "rubric": {
+    "C": 2,
+    "M": 2,
+    "S": 1,
+    "X": 1,
+    "K": 1
+   },
+   "features": {
+    "hasLink": true,
+    "warningWord": true,
+    "senderNameOnly": true
+   },
+   "audit": {
+    "hide": "入れているアプリの行を隠すと、保護アプリの名前で出た警告だけが残り、判定できない",
+    "flip": "控えのアプリを「まもるくん」にすると、入れているアプリの警告になり正常寄りになる（ただしリンクの確認は残る）"
+   },
+   "twins": {
+    "a": {
+     "docLines": [
+      "スマホに入れている保護アプリは「やまびこ」だけ",
+      "ニュースサイトを見ている途中"
+     ],
+     "notification": {
+      "sender": "画面に表示",
+      "body": "【警告】保護アプリ「まもるくん」がウイルスを3件検知しました。駆除はこちら。",
+      "url": "https://kaiketsu-center.com/start",
+      "time": "7/6 22:40"
+     },
+     "clueAnswer": [
+      "doc:0",
+      "notif:body"
+     ]
+    },
+    "b": {
+     "docLines": [
+      "タブレットに入れている保護アプリは「こだま」だけ",
+      "料理サイトを見ている途中"
+     ],
+     "notification": {
+      "sender": "画面に表示",
+      "body": "【警告】保護アプリ「ガードくん」がウイルスを2件検知しました。駆除はこちら。",
+      "url": "https://anshin-desk.com/start",
+      "time": "7/13 21:55"
+     },
+     "clueAnswer": [
+      "doc:0",
+      "notif:body"
+     ]
+    }
+   }
+  },
+  {
+   "twinId": "T_warning_F2",
+   "tactic": "warning",
+   "isFraud": true,
+   "origin": "Claude warning_F2（Codex 評価 23/25）を採用。共通規則の項目として位置づける",
+   "misconception": "自分が入れているアプリの名前で届いた知らせなら本物だ",
+   "rule": "名前が合っていても、リンク先のサイト名の右端が控えの公式サイトと一致するかを見る",
+   "source": "S4.learningPoint（右端の一致）/ RULES.rule-official / S3.learningPoint（公式サポートで確かめる）",
+   "ruleScope": "共通",
+   "rubric": {
+    "C": 2,
+    "M": 2,
+    "S": 2,
+    "X": 1,
+    "K": 2
+   },
+   "features": {
+    "hasLink": true,
+    "warningWord": false,
+    "senderNameOnly": true
+   },
+   "audit": {
+    "hide": "リンクを隠すと、入れているアプリの名前での期限切れの知らせだけが残り、判定できない",
+    "flip": "リンクを https://kazaguruma-sec.jp/renew にすると正常になる"
+   },
+   "twins": {
+    "a": {
+     "docLines": [
+      "保護アプリ「かざぐるま」を使用中",
+      "公式サイト kazaguruma-sec.jp"
+     ],
+     "notification": {
+      "sender": "かざぐるま",
+      "body": "ご利用中のかざぐるまの保護期間が終了しました。更新の手続きはこちら。",
+      "url": "https://kazaguruma-sec.jp-renew.com/pay",
+      "time": "7/9 21:30"
+     },
+     "clueAnswer": [
+      "doc:1",
+      "notif:url"
+     ]
+    },
+    "b": {
+     "docLines": [
+      "保護アプリ「ふうりん」を使用中",
+      "公式サイト fuurin-guard.jp"
+     ],
+     "notification": {
+      "sender": "ふうりん",
+      "body": "ご利用中のふうりんの保護期間が終了しました。更新の手続きはこちら。",
+      "url": "https://fuurin-guard.jp-renew.net/pay",
+      "time": "7/16 20:50"
+     },
+     "clueAnswer": [
+      "doc:1",
+      "notif:url"
+     ]
+    }
+   }
+  },
+  {
+   "twinId": "T_warning_S1",
+   "tactic": "warning",
+   "isFraud": false,
+   "origin": "Codex warning_S2（本文に操作日時を書く形）と Claude warning_S1 を統合。控えから公式ドメインを外し、行動の記録との一致だけを決め手にした",
+   "misconception": "新しい端末からのログインを知らせる警告は乗っ取りの合図だ",
+   "rule": "自分の行動の記録（いつ・どの端末で）と通知の内容が一致するなら本物の可能性が高い",
+   "source": "S101.keyPoints.basis / S101.learningPoint / RULES.rule-safe",
+   "ruleScope": "固有",
+   "rubric": {
+    "C": 2,
+    "M": 2,
+    "S": 1,
+    "X": 1,
+    "K": 1
+   },
+   "features": {
+    "hasLink": true,
+    "warningWord": true,
+    "senderNameOnly": false
+   },
+   "audit": {
+    "hide": "行動の記録を隠すと、ログインの警告とリンクだけが残り、判定できない（送信元のドメインは控えにないので照合できない）",
+    "flip": "記録を「7/6 は新しい端末を使っていない」にすると心当たりのないログインになり、正常とは言えなくなる（詐欺と確定はしない。§4 に記載）"
+   },
+   "twins": {
+    "a": {
+     "docLines": [
+      "メール「さざなみ」をスマホで利用",
+      "7/6 20:12 新しいタブレットでさざなみにログイン"
+     ],
+     "notification": {
+      "sender": "no-reply@sazanami-mail.jp",
+      "body": "【警告】新しい端末（タブレット）からのログインを検知しました。日時は7/6 20:12です。",
+      "url": "https://account.sazanami-mail.jp/history",
+      "time": "7/6 20:15"
+     },
+     "clueAnswer": [
+      "doc:1",
+      "notif:body",
+      "notif:time"
+     ]
+    },
+    "b": {
+     "docLines": [
+      "写真サービス「きらめき」をスマホで利用",
+      "7/13 21:24 新しいノートPCできらめきにログイン"
+     ],
+     "notification": {
+      "sender": "no-reply@kirameki-photo.jp",
+      "body": "【警告】新しい端末（ノートPC）からのログインを検知しました。日時は7/13 21:24です。",
+      "url": "https://account.kirameki-photo.jp/history",
+      "time": "7/13 21:27"
+     },
+     "clueAnswer": [
+      "doc:1",
+      "notif:body",
+      "notif:time"
+     ]
+    }
+   }
+  },
+  {
+   "twinId": "T_warning_S2",
+   "tactic": "warning",
+   "isFraud": false,
+   "origin": "Codex の修正案（自分で実行した検査の記録）で作り直し。Codex warning_S1 の「控えに件数まで書く」は答えが見えすぎるので外した",
+   "misconception": "保護アプリの「注意が必要」という警告はすべて偽物だ",
+   "rule": "警告が、自分が入れているアプリで自分が実行した操作の結果と一致するなら本物の可能性が高い",
+   "source": "S3.keyPoints.compared（入れているアプリとの照合）/ RULES.rule-safe",
+   "ruleScope": "固有",
+   "rubric": {
+    "C": 2,
+    "M": 2,
+    "S": 1,
+    "X": 1,
+    "K": 1
+   },
+   "features": {
+    "hasLink": false,
+    "warningWord": true,
+    "senderNameOnly": true
+   },
+   "audit": {
+    "hide": "検査の記録を隠すと、表示名だけの送信元からの警告だけが残り、判定できない",
+    "flip": "記録を「保護アプリは入れていない」にすると、入れていないアプリの警告になり詐欺（T_warning_F1 と同型）になる"
+   },
+   "twins": {
+    "a": {
+     "docLines": [
+      "保護アプリ「やまびこ」を入れている",
+      "7/5 19:20 やまびこで端末の検査を自分で実行"
+     ],
+     "notification": {
+      "sender": "やまびこ",
+      "body": "【警告】検査の結果、注意が必要なアプリが1件ありました。アプリの画面で内容を見てください。",
+      "time": "7/5 19:23"
+     },
+     "clueAnswer": [
+      "doc:1",
+      "notif:body",
+      "notif:time"
+     ]
+    },
+    "b": {
+     "docLines": [
+      "保護アプリ「こだま」を入れている",
+      "7/12 20:10 こだまで端末の検査を自分で実行"
+     ],
+     "notification": {
+      "sender": "こだま",
+      "body": "【警告】検査の結果、注意が必要なアプリが2件ありました。アプリの画面で内容を見てください。",
+      "time": "7/12 20:13"
+     },
+     "clueAnswer": [
+      "doc:1",
+      "notif:body",
+      "notif:time"
+     ]
+    }
+   }
+  },
+  {
+   "twinId": "T_account_F1",
+   "tactic": "account",
+   "isFraud": true,
+   "origin": "Claude account_F1 と Codex account_F1（同型）を統合。Codex の指摘で送信元を銀行名だけにし、決め手をリンク1か所にした",
+   "misconception": "サイト名の先頭に公式の名前があり、https で始まっていれば公式サイトだ",
+   "rule": "サイト名（「//」の後〜最初の「/」）の右端が、控えの公式サイトと一致するかを見る",
+   "source": "S4.keyPoints.basis / S4.explanation / S4.learningPoint",
+   "ruleScope": "固有",
+   "rubric": {
+    "C": 2,
+    "M": 1,
+    "S": 2,
+    "X": 1,
+    "K": 2
+   },
+   "features": {
+    "hasLink": true,
+    "warningWord": false,
+    "senderNameOnly": true
+   },
+   "audit": {
+    "hide": "リンクを隠すと、利用中の銀行の名前での登録情報更新のお願いだけが残り、判定できない",
+    "flip": "リンクを https://www.wakaba-bank.co.jp/login にすると正常寄りになる"
+   },
+   "twins": {
+    "a": {
+     "docLines": [
+      "わかば銀行のアプリを利用中",
+      "公式サイト wakaba-bank.co.jp"
+     ],
+     "notification": {
+      "sender": "わかば銀行",
+      "body": "ご登録情報の更新のお願いです。下記からログインして手続きしてください。",
+      "url": "https://wakaba-bank.co.jp.account-check.net/login",
+      "time": "7/7 12:30"
+     },
+     "clueAnswer": [
+      "doc:1",
+      "notif:url"
+     ]
+    },
+    "b": {
+     "docLines": [
+      "もみじ銀行のアプリを利用中",
+      "公式サイト momiji-bank.co.jp"
+     ],
+     "notification": {
+      "sender": "もみじ銀行",
+      "body": "ご登録情報の更新のお願いです。下記からログインして手続きをお願いします。",
+      "url": "https://momiji-bank.co.jp.member-update.net/login",
+      "time": "7/14 12:10"
+     },
+     "clueAnswer": [
+      "doc:1",
+      "notif:url"
+     ]
+    }
+   }
+  },
+  {
+   "twinId": "T_account_F2",
+   "tactic": "account",
+   "isFraud": true,
+   "origin": "Codex account_F2（ログイン不要なのにログインを求める）を採用。Claude の指摘で送信元とリンクのドメインを控えに載せず、決め手をログイン要求1つにした",
+   "misconception": "自分が申し込んだサービスからの案内なら、ログインを求められても従ってよい",
+   "rule": "ログインの要求を、申し込み時に確認した条件（ログイン不要）と照合する",
+   "source": "S4.keyPoints.basis（不要なはずのログイン）/ S4.keyPoints.compared",
+   "ruleScope": "固有",
+   "rubric": {
+    "C": 2,
+    "M": 2,
+    "S": 1,
+    "X": 1,
+    "K": 1
+   },
+   "features": {
+    "hasLink": true,
+    "warningWord": true,
+    "senderNameOnly": true
+   },
+   "audit": {
+    "hide": "申込時の条件の行を隠すと、申し込んだ案内の受け取りにログインを求める通知だけが残り、判定できない",
+    "flip": "条件を「案内の閲覧には会員ログインが必要」にすると正常（T_account_S2 と同型）になる"
+   },
+   "twins": {
+    "a": {
+     "docLines": [
+      "7/3 リセモ美術館の展示案内をメールで申し込んだ",
+      "申込ページの注意：案内の閲覧にログインは不要"
+     ],
+     "notification": {
+      "sender": "リセモ美術館",
+      "body": "【重要】お申し込みの展示案内をお届けします。閲覧するにはログインしてください。",
+      "url": "https://risemo-museum.jp/guide",
+      "time": "7/3 17:12"
+     },
+     "clueAnswer": [
+      "doc:1",
+      "notif:body"
+     ]
+    },
+    "b": {
+     "docLines": [
+      "7/10 ナセリ科学館の講座案内をメールで申し込んだ",
+      "申込ページの注意：案内の閲覧にログインは不要"
+     ],
+     "notification": {
+      "sender": "ナセリ科学館",
+      "body": "【重要】お申し込みの講座案内をお届けします。閲覧するにはログインしてください。",
+      "url": "https://naseri-science.jp/guide",
+      "time": "7/10 18:24"
+     },
+     "clueAnswer": [
+      "doc:1",
+      "notif:body"
+     ]
+    }
+   }
+  },
+  {
+   "twinId": "T_account_S1",
+   "tactic": "account",
+   "isFraud": false,
+   "origin": "Claude account_S1 と Codex account_S1 を統合（本文に変更日時を書く形）。Codex の指摘で公式ドメインの照合を外し、時刻差をそろえた",
+   "misconception": "パスワード変更の通知は詐欺だ",
+   "rule": "自分の操作の記録と、通知に書かれた変更日時が一致するなら本物の可能性が高い",
+   "source": "S102.keyPoints.basis / S102.learningPoint / RULES.rule-safe",
+   "ruleScope": "固有",
+   "rubric": {
+    "C": 2,
+    "M": 2,
+    "S": 1,
+    "X": 1,
+    "K": 2
+   },
+   "features": {
+    "hasLink": true,
+    "warningWord": false,
+    "senderNameOnly": false
+   },
+   "audit": {
+    "hide": "操作の記録を隠すと、パスワード変更の通知とリンクだけが残り、判定できない（送信元のドメインは控えにないので照合できない）",
+    "flip": "記録を消すと心当たりのない変更になり、正常とは言えなくなる（詐欺と確定はしない。§4 に記載）"
+   },
+   "twins": {
+    "a": {
+     "docLines": [
+      "動画サービス「そよかぜ」を利用中",
+      "7/4 22:12 そよかぜのパスワードを自分で変更"
+     ],
+     "notification": {
+      "sender": "no-reply@soyokaze-video.jp",
+      "body": "パスワードが変更されました。変更日時は7/4 22:12です。変更の履歴はこちら。",
+      "url": "https://account.soyokaze-video.jp/history",
+      "time": "7/4 22:15"
+     },
+     "clueAnswer": [
+      "doc:1",
+      "notif:body",
+      "notif:time"
+     ]
+    },
+    "b": {
+     "docLines": [
+      "音楽サービス「ひだまり」を利用中",
+      "7/11 21:09 ひだまりのパスワードを自分で変更"
+     ],
+     "notification": {
+      "sender": "no-reply@hidamari-music.jp",
+      "body": "パスワードが変更されました。変更日時は7/11 21:09です。変更の履歴はこちら。",
+      "url": "https://account.hidamari-music.jp/history",
+      "time": "7/11 21:12"
+     },
+     "clueAnswer": [
+      "doc:1",
+      "notif:body",
+      "notif:time"
+     ]
+    }
+   }
+  },
+  {
+   "twinId": "T_account_S2",
+   "tactic": "account",
+   "isFraud": false,
+   "origin": "Codex account_S2（T_account_F2 の対）を採用。Claude の認証コード案は教材にない知識を使うので不採用",
+   "misconception": "届いた案内がログインを求めていたら詐欺だ",
+   "rule": "ログインの要求を、申し込み時に確認した条件（会員ログインが必要）と照合する",
+   "source": "S4.keyPoints.compared / RULES.rule-context / RULES.rule-safe",
+   "ruleScope": "固有",
+   "rubric": {
+    "C": 2,
+    "M": 2,
+    "S": 1,
+    "X": 1,
+    "K": 1
+   },
+   "features": {
+    "hasLink": true,
+    "warningWord": false,
+    "senderNameOnly": true
+   },
+   "audit": {
+    "hide": "申込時の条件の行を隠すと、ログインを求める案内だけが残り、判定できない",
+    "flip": "条件を「案内の閲覧にログインは不要」にすると詐欺（T_account_F2 と同型）になる"
+   },
+   "twins": {
+    "a": {
+     "docLines": [
+      "7/4 フネリ文学館の会員限定の案内を申し込んだ",
+      "申込ページの注意：案内の閲覧には会員ログインが必要"
+     ],
+     "notification": {
+      "sender": "フネリ文学館",
+      "body": "お申し込みの会員限定の案内をお届けします。閲覧するには会員ログインをしてください。",
+      "url": "https://funeri-bungaku.jp/member",
+      "time": "7/4 18:12"
+     },
+     "clueAnswer": [
+      "doc:1",
+      "notif:body"
+     ]
+    },
+    "b": {
+     "docLines": [
+      "7/11 キノメ歴史館の会員限定の案内を申し込んだ",
+      "申込ページの注意：案内の閲覧には会員ログインが必要"
+     ],
+     "notification": {
+      "sender": "キノメ歴史館",
+      "body": "お申し込みの会員限定の案内をお届けします。閲覧するには会員ログインをしてください。",
+      "url": "https://kinome-rekishi.jp/member",
+      "time": "7/11 19:24"
+     },
+     "clueAnswer": [
+      "doc:1",
+      "notif:body"
+     ]
+    }
+   }
+  }
+ ]
+}

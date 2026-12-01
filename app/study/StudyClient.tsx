@@ -1,0 +1,195 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { RatingQuizRunner, type RatingQuizResult } from "@/components/ui/RatingQuizRunner";
+import { StudyGameBlock } from "@/components/research2/StudyGameBlock";
+import { StudyMaterial } from "@/components/research2/StudyMaterial";
+import { ConsentStep, DoneScreen, Screen, SurveyForm, TestIntro, TlxForm } from "@/components/research2/StudySteps";
+import { BASE_PATH } from "@/lib/basePath";
+import { buildTestItems } from "@/lib/research2/assignment";
+import { isGroup, type Group } from "@/lib/research2/design";
+import { saveStudy2 } from "@/lib/research2/logger";
+import { useDeskStore } from "@/store/deskStore";
+import { currentBlock, toStudy2Payload, useStudy2Store, type GameBlockRecord } from "@/store/study2Store";
+
+interface Query {
+  group: Group | null;
+  /** `?debug=1`：段階を飛ばすボタンと保存内容の表示 */
+  debug: boolean;
+  /** `?test=1`：テスト実行（同意前でも保存し、testRun: true を付ける） */
+  testRun: boolean;
+}
+
+/**
+ * 研究2の本実験の流れ（docs/研究2_テスト組み込み計画_試行版.md §1）。
+ * 同意 → 事前テスト → 学習ブロック1 → 負荷 → 学習ブロック2 → 負荷 → 事後テスト → アンケート → 終了。
+ * 状態は store/study2Store.ts（sessionStorage）。再読み込みで続きから再開する。
+ */
+export default function StudyClient() {
+  const [query, setQuery] = useState<Query | null>(null);
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search);
+    const g = Number(p.get("g"));
+    setQuery({ group: isGroup(g) ? g : null, debug: p.get("debug") === "1", testRun: p.get("test") === "1" });
+  }, []);
+
+  if (!query) return null;
+  if (query.group === null) {
+    return (
+      <Screen>
+        <p className="text-lg text-gray-200">URL にグループ番号（?g=1〜4）がありません。実験者に声をかけてください。</p>
+      </Screen>
+    );
+  }
+  return <Flow group={query.group} debug={query.debug} testRun={query.testRun} />;
+}
+
+function Flow({ group, debug, testRun }: { group: Group; debug: boolean; testRun: boolean }) {
+  const s = useStudy2Store();
+
+  useEffect(() => {
+    useStudy2Store.getState().init(group, testRun);
+  }, [group, testRun]);
+
+  // 段階が変わるたびに保存する（途中離脱でも部分データが残る）
+  useEffect(() => {
+    void saveStudy2();
+  }, [s.phase, s.blockIndex]);
+
+  // 画面を離れていた回数と時間（別のタブ・アプリに切り替えた）
+  useEffect(() => {
+    let hiddenAt: number | null = null;
+    const onChange = () => {
+      if (document.visibilityState === "hidden") hiddenAt = Date.now();
+      else if (hiddenAt !== null) {
+        useStudy2Store.getState().addHidden(Date.now() - hiddenAt);
+        hiddenAt = null;
+      }
+    };
+    document.addEventListener("visibilitychange", onChange);
+    return () => document.removeEventListener("visibilitychange", onChange);
+  }, []);
+
+  if (s.group !== group || !s.participantCode) return null;
+  return (
+    <>
+      {debug && <DebugPanel />}
+      <PhaseScreen />
+    </>
+  );
+}
+
+function PhaseScreen() {
+  const s = useStudy2Store();
+  // いまの段階からだけ進む（2回呼ばれても1段階）
+  const advance = () => s.advanceFrom(s.phase, s.blockIndex);
+  const preItems = useMemo(() => buildTestItems(s.participantCode, "pre"), [s.participantCode]);
+  const postItems = useMemo(() => buildTestItems(s.participantCode, "post"), [s.participantCode]);
+
+  const answer = useCallback((phase: "pre" | "post") => (r: RatingQuizResult) => {
+    useStudy2Store.getState().recordAnswer(phase, r);
+    void saveStudy2();
+  }, []);
+  const onPre = useMemo(() => answer("pre"), [answer]);
+  const onPost = useMemo(() => answer("post"), [answer]);
+  const finishPre = useCallback(() => useStudy2Store.getState().advanceFrom("pre"), []);
+  const finishPost = useCallback(() => useStudy2Store.getState().advanceFrom("post"), []);
+  const onGameStarted = useCallback(() => useStudy2Store.getState().markGameStarted(), []);
+  const onGameDone = useCallback((rec: GameBlockRecord) => {
+    const st = useStudy2Store.getState();
+    if (st.phase !== "block") return;
+    st.finishGame(rec);
+    st.advanceFrom("block", st.blockIndex);
+  }, []);
+
+  const block = currentBlock(s);
+  switch (s.phase) {
+    case "consent":
+      return <ConsentStep group={s.group ?? 0} onAgree={s.agree} />;
+    case "preIntro":
+      return <TestIntro phase="pre" withPractice onStart={advance} />;
+    case "pre":
+      return <RatingQuizRunner key="pre" items={preItems} startIndex={s.preTest.length} headerLabel="テスト（1回目）" onSubmitOne={onPre} onComplete={finishPre} />;
+    case "block":
+      if (!block) return null;
+      return block.kind === "game" ? (
+        <StudyGameBlock set={block.set} started={s.gameStarted} onStarted={onGameStarted} onDone={onGameDone} />
+      ) : (
+        <StudyMaterial
+          set={block.set}
+          onStart={s.startMaterial}
+          onView={s.addMaterialView}
+          onDone={() => {
+            s.finishMaterial(block.set);
+            advance();
+          }}
+        />
+      );
+    case "tlx":
+      if (!block) return null;
+      return (
+        <TlxForm
+          key={s.blockIndex}
+          kind={block.kind}
+          onSubmit={(v) => {
+            s.recordTlx(v);
+            advance();
+          }}
+        />
+      );
+    case "postIntro":
+      return <TestIntro phase="post" withPractice={false} onStart={advance} />;
+    case "post":
+      return <RatingQuizRunner key="post" items={postItems} startIndex={s.postTest.length} headerLabel="テスト（2回目）" onSubmitOne={onPost} onComplete={finishPost} />;
+    case "survey":
+      return (
+        <SurveyForm
+          onSubmit={(v) => {
+            s.recordSurvey(v);
+            advance();
+          }}
+        />
+      );
+    case "done":
+      return <DoneScreen code={s.participantCode} delayedUrl={`${window.location.origin}${BASE_PATH}/study/delayed/`} />;
+  }
+}
+
+// ?debug=1：段階・参加者コードの表示、段階を飛ばす、最初からやり直す、保存内容のダウンロード
+function DebugPanel() {
+  const s = useStudy2Store();
+  const download = () => {
+    const blob = new Blob([JSON.stringify(toStudy2Payload(s), null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${s.sessionId}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  return (
+    <div className="fixed right-2 bottom-2 z-[100] flex flex-wrap items-center gap-1.5 rounded-lg bg-black/80 p-2 text-xs text-gray-100">
+      <span>
+        {s.participantCode}・g{s.group}・{s.phase}
+        {s.phase === "block" || s.phase === "tlx" ? s.blockIndex + 1 : ""}
+        {s.testRun ? "・test" : ""}
+      </span>
+      <button type="button" className="rounded bg-gray-700 px-2 py-1" onClick={() => s.advance()}>
+        段階を飛ばす
+      </button>
+      <button type="button" className="rounded bg-gray-700 px-2 py-1" onClick={download}>
+        JSON
+      </button>
+      <button
+        type="button"
+        className="rounded bg-red-800 px-2 py-1"
+        onClick={() => {
+          useDeskStore.getState().reset();
+          s.reset();
+          location.reload();
+        }}
+      >
+        最初から
+      </button>
+    </div>
+  );
+}
