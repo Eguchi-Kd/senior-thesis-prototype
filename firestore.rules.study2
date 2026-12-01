@@ -1,0 +1,29 @@
+rules_version = '2';
+
+// 研究2の実施期間用ルール：研究1（sessions・stats）は閉じたまま、研究2の保存先だけを書き込みのみで開く。
+// 研究1の受け付けは大学祭の後に firestore.rules.lockdown で閉じた。それ以外はすべて拒否する。
+//
+// 適用：  firebase deploy --only firestore:rules --config firebase.study2.json
+// 閉じる：firebase deploy --only firestore:rules --config firebase.lockdown.json（研究2の受け付けを終えるとき）
+// 研究1も開く通常のルールは firestore.rules（研究1と研究2の両方を開く）。
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 研究2（/study）の本実験のセッション：書き込みのみ（閲覧は管理者のみ）
+    match /study2Sessions/{docId} {
+      allow create, update: if true;
+      allow read, delete: if false;
+    }
+
+    // 研究2の遅延テスト：1回の受験ごとに1件。作成と、同じ受験の追記（merge）のみ
+    match /study2Delayed/{docId} {
+      allow create, update: if true;
+      allow read, delete: if false;
+    }
+
+    // 上記以外（研究1の sessions・stats を含む）はすべて拒否
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
