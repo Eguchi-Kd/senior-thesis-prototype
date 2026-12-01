@@ -1,20 +1,53 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { Portrait } from "@/components/desk/Portrait";
 import { RatingQuizRunner } from "@/components/ui/RatingQuizRunner";
+import { SPEAKER_NAME } from "@/lib/desk/story";
 import { sampleRatingItems } from "@/lib/research2/testItems";
 import type { LearnKind } from "@/lib/research2/design";
 import { useStudy2SaveStatus } from "@/lib/research2/logger";
+import { BLOCK_FRAME, DONE_FRAME, TEST_FRAME, type StoryLine } from "@/lib/research2/story";
 import type { Study2Survey, TlxRecord } from "@/store/study2Store";
 
-// 研究2（/study）のゲーム・資料・テスト以外の画面：同意、テストの説明（＋練習1問）、負荷の評定、アンケート、終了。
+// 研究2（/study）のゲーム・資料・テスト以外の画面：同意、テストの説明（＋練習1問）、学習ブロックの前の掲示、負荷の評定、アンケート、終了。
+// 流れ全体を「スマホ相談窓口の新人研修」の物語でくるむ（台詞は lib/research2/story.ts）。背景と紙はゲームと同じ見た目にする。
+// ただし同意・負荷の評定・アンケートの文言は物語に入れず中立のまま。テストの問題カードも中立のまま（RatingQuizRunner）。
 // 文言は試行版。同意の文面は倫理審査で承認されたものに差し替えるまで本実験に使わない（計画 §4）。
 
 const panel = "w-full max-w-2xl rounded-2xl bg-gray-900 p-6 text-gray-100 shadow-xl";
 const primary = "min-h-12 rounded-lg bg-blue-600 px-6 text-lg font-bold text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:bg-gray-700 disabled:text-gray-400";
 
+const paper = "desk-paper w-full max-w-2xl bg-[#ece6d2] p-6 text-[var(--desk-ink)]";
+const deskButton =
+  "font-pixel min-h-12 rounded-sm border-4 border-[var(--desk-ink)] bg-[var(--desk-yellow)] px-6 text-lg font-bold text-[var(--desk-ink)] hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-40";
+
+/** ゲームと同じ机の背景 */
 export function Screen({ children }: { children: React.ReactNode }) {
-  return <main className="flex min-h-dvh items-center justify-center bg-gray-950 px-4 py-8">{children}</main>;
+  return <main className="desk-surface flex min-h-dvh items-center justify-center px-4 py-8">{children}</main>;
+}
+
+/** 紙の見出し（小見出し＋大見出し） */
+function PaperHeader({ kicker, title }: { kicker: string; title: string }) {
+  return (
+    <header className="border-b-4 border-double border-[var(--desk-ink)] pb-1 text-center">
+      <p className="font-pixel text-[13px] tracking-[0.3em] text-[var(--desk-slate)]">スマホ相談窓口　新人研修　／　{kicker}</p>
+      <h1 className="font-pixel text-3xl font-bold tracking-widest">{title}</h1>
+    </header>
+  );
+}
+
+/** 主任・先輩の一言（顔つき） */
+function StoryNote({ line }: { line: StoryLine }) {
+  return (
+    <section className="mt-3 flex gap-3 border-b border-[var(--desk-ash)] pb-3">
+      <Portrait id={line.speaker} fallback={SPEAKER_NAME[line.speaker][0]} size={56} />
+      <p className="text-[16px] leading-relaxed">
+        <span className="font-pixel text-[13px] font-bold text-[var(--desk-slate)]">{SPEAKER_NAME[line.speaker]}　</span>
+        {line.text}
+      </p>
+    </section>
+  );
 }
 
 /** 同意（説明書は事前に配布。画面では確認だけ） */
@@ -46,47 +79,61 @@ export function ConsentStep({ group, onAgree }: { group: number; onAgree: () => 
   );
 }
 
-const PHASE_TEXT = {
-  pre: { title: "テスト（1回目）", lead: "まず、いまの力を確かめるテストです。" },
-  post: { title: "テスト（2回目）", lead: "最後のテストです。1回目とは別の問題が出ます。" },
-  delayed: { title: "テスト（1週間後）", lead: "1週間前と同じ形式のテストです。" },
-} as const;
-
-/** テストの説明。withPractice なら練習1問（記録しない）を解いてから本番へ */
-export function TestIntro({ phase, withPractice, onStart }: { phase: keyof typeof PHASE_TEXT; withPractice: boolean; onStart: () => void }) {
+/** 確認テストの説明（物語の掲示）。withPractice なら練習1問（記録しない）を解いてから本番へ */
+export function TestIntro({ phase, withPractice, onStart }: { phase: keyof typeof TEST_FRAME; withPractice: boolean; onStart: () => void }) {
   const [practicing, setPracticing] = useState(false);
   const finishPractice = useCallback(() => onStart(), [onStart]);
+  const f = TEST_FRAME[phase];
   if (practicing) {
-    return <RatingQuizRunner items={[sampleRatingItems[0]]} headerLabel="練習問題（記録しません）" onSubmitOne={() => {}} onComplete={finishPractice} />;
+    return <RatingQuizRunner items={[sampleRatingItems[0]]} headerLabel={`${f.title}　練習問題（記録しません）`} theme="desk" onSubmitOne={() => {}} onComplete={finishPractice} />;
   }
-  const t = PHASE_TEXT[phase];
   return (
     <Screen>
-      <div className={panel}>
-        <h1 className="text-2xl font-bold">{t.title}</h1>
-        <p className="mt-2 text-lg">{t.lead}全部で16問、約4分です。</p>
-        <ol className="mt-4 list-decimal space-y-2 pl-6 text-[16px] leading-relaxed text-gray-200">
+      <article className={paper}>
+        <PaperHeader kicker={f.kicker} title={f.title} />
+        <StoryNote line={f.line} />
+        <p className="mt-3 text-[17px] font-bold">全部で16問、約4分です。</p>
+        <ol className="mt-2 list-decimal space-y-1.5 pl-6 text-[16px] leading-relaxed">
           <li>上の「相談者の控え」と、下の「届いた通知」を見比べます。</li>
           <li>通知が正常か詐欺かを、6つのボタンから1つ選びます（自信の度合いも一緒に選びます）。</li>
           <li>続けて、判断の決め手になった行をカードの中から1つクリックします。決め手がなければ「特になし／勘で答えた」を押します。</li>
         </ol>
-        <p className="mt-4 rounded-lg bg-gray-800 p-3 text-[15px] text-gray-300">
+        <p className="mt-3 rounded-sm bg-[var(--desk-paper-shade)] p-3 text-[15px] leading-relaxed">
           連絡先に登録している相手は名前で、登録していない相手は電話番号で表示されます。
           <br />
           正解はこのテストの中では表示されません。
         </p>
-        <div className="mt-6 text-right">
+        <div className="mt-5 text-right">
           {withPractice ? (
-            <button type="button" onClick={() => setPracticing(true)} className={primary}>
+            <button type="button" onClick={() => setPracticing(true)} className={deskButton}>
               練習問題を1問解く →
             </button>
           ) : (
-            <button type="button" onClick={onStart} className={primary}>
+            <button type="button" onClick={onStart} className={deskButton}>
               はじめる →
             </button>
           )}
         </div>
-      </div>
+      </article>
+    </Screen>
+  );
+}
+
+/** 学習ブロックの前の掲示（研修 1/2・2/2）。ゲームと資料で同じ形にする */
+export function BlockIntro({ kind, index, onStart }: { kind: LearnKind; index: number; onStart: () => void }) {
+  const f = BLOCK_FRAME[kind];
+  return (
+    <Screen>
+      <article className={paper}>
+        <PaperHeader kicker={`研修 ${index + 1} / 2`} title={f.title} />
+        <StoryNote line={f.line} />
+        <p className="mt-3 text-[17px] leading-relaxed">{f.what}</p>
+        <div className="mt-5 text-right">
+          <button type="button" onClick={onStart} className={deskButton}>
+            はじめる →
+          </button>
+        </div>
+      </article>
     </Screen>
   );
 }
@@ -246,26 +293,29 @@ export function SurveyForm({ onSubmit }: { onSubmit: (s: Omit<Study2Survey, "at"
   );
 }
 
-/** 終了：参加者コードと遅延テストの案内。答え合わせはここでは出さない（遅延テストの後に出す） */
+/** 終了（研修修了）：参加者コードと遅延テストの案内。答え合わせはここでは出さない（遅延テストの後に出す） */
 export function DoneScreen({ code, delayedUrl }: { code: string; delayedUrl: string }) {
   const status = useStudy2SaveStatus();
   const sent = status.pending === 0 && status.lastSyncedAt !== null;
   return (
     <Screen>
-      <div className={`${panel} text-center`}>
-        <h1 className="text-2xl font-bold">ご協力ありがとうございました</h1>
-        <p className="mt-4 text-gray-300">あなたの参加者コード</p>
-        <p className="mt-1 font-mono text-5xl font-bold tracking-[0.3em] text-amber-300">{code}</p>
-        <p className="mt-3 text-[15px] text-gray-300">このコードを記録用紙に書いてください。1週間後のテストで使います。</p>
-        <p className="mt-4 rounded-lg bg-gray-800 p-3 text-[15px] text-gray-300">
-          1週間後のテスト：<span className="font-mono break-all">{delayedUrl}</span>
+      <article className={`${paper} text-center`}>
+        <PaperHeader kicker="おつかれさまでした" title={DONE_FRAME.title} />
+        <div className="text-left">
+          <StoryNote line={DONE_FRAME.line} />
+        </div>
+        <p className="mt-4 text-[15px]">あなたの参加者コード</p>
+        <p className="mt-1 font-mono text-5xl font-bold tracking-[0.3em] text-[var(--desk-red-dark)]">{code}</p>
+        <p className="mt-3 text-[15px]">このコードを記録用紙に書いてください。1週間後のふりかえりテストで使います。</p>
+        <p className="mt-4 rounded-sm bg-[var(--desk-paper-shade)] p-3 text-[15px]">
+          1週間後のふりかえりテスト：<span className="font-mono break-all">{delayedUrl}</span>
           <br />
-          今日のテストの答えと解説は、1週間後のテストの後にまとめて表示します。
+          今日のテストの答えと解説は、ふりかえりテストの後にまとめて表示します。
         </p>
-        <p className={`mt-4 text-sm ${sent ? "text-green-400" : status.lastError ? "text-red-400" : "text-gray-400"}`}>
+        <p className={`mt-4 text-sm ${sent ? "text-green-700" : status.lastError ? "text-red-700" : "text-[var(--desk-slate)]"}`}>
           {sent ? "● 回答の送信が完了しました" : status.lastError ? "● 送信に失敗しました。実験者に声をかけてください" : "● 回答を送信しています…"}
         </p>
-      </div>
+      </article>
     </Screen>
   );
 }

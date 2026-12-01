@@ -34,6 +34,7 @@ export function RatingQuizRunner({
   startIndex = 0,
   headerLabel,
   initialRating,
+  theme = "default",
   onSubmitOne,
   onComplete,
 }: {
@@ -41,6 +42,8 @@ export function RatingQuizRunner({
   startIndex?: number;
   headerLabel: string;
   initialRating?: Rating; // 画面確認用：評定済みの状態から始める
+  // 研究2は流れ全体を物語でくるむため、背景と見出しだけをゲームの机に合わせる（問題カード・評定・決め手の見た目は変えない）
+  theme?: "default" | "desk";
   onSubmitOne: (r: RatingQuizResult) => void;
   onComplete: () => void;
 }) {
@@ -115,10 +118,10 @@ export function RatingQuizRunner({
   );
 
   return (
-    <div className="min-h-dvh bg-gray-950 flex flex-col items-center justify-center px-4 py-5">
+    <div className={`min-h-dvh flex flex-col items-center justify-center px-4 py-5 ${theme === "desk" ? "desk-surface" : "bg-gray-950"}`}>
       <div className="w-full max-w-md lg:max-w-3xl">
         <div className="text-center mb-3">
-          <p className="text-gray-400 text-sm mb-1">{headerLabel}</p>
+          <p className={theme === "desk" ? "font-pixel mb-1 text-base tracking-widest text-[var(--desk-paper-shade)]" : "text-gray-400 text-sm mb-1"}>{headerLabel}</p>
           <div className="flex gap-1.5 justify-center mb-1.5">
             {items.map((_, i) => (
               <div

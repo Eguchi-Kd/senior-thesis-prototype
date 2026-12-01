@@ -3,7 +3,8 @@
 // 使い方：NEXT_DIST_DIR=.next-claude pnpm dev -p 3123 を起動した状態で
 //         node scripts/check_study2_flow.cjs [baseUrl] [スクリーンショットの出力先]
 // 確かめること：
-//   A. グループ2（資料 → ゲーム）：同意 → 練習1問 → 事前16問（途中で再読み込みして続きから）→ 資料3ページ → 負荷 →
+//   A. グループ2（資料 → ゲーム）：同意 → 配属前の確認テスト（主任の一言）→ 練習1問 → 事前16問（途中で再読み込みして続きから）→
+//      研修 1/2「研修資料」の掲示 → 資料3ページ → 負荷 → 研修 2/2「実地研修」の掲示 →
 //      ゲーム（導入・朝の掲示にルール3つ・練習の窓口が出るまで。案件の操作は人が確認する）→ 段階を飛ばす → 負荷 →
 //      事後16問 → アンケート → 終了画面に参加者コード
 //      保存される状態：事前・事後16問ずつ、同じテンプレートの双子が事前と事後で逆、学習条件の付与、資料の表示記録、負荷2回、アンケート
@@ -130,22 +131,28 @@ async function main() {
     await evaluate(`document.querySelector('input[type=checkbox]').click()`);
     await sleep(200);
     await click('同意して始める →');
-    await waitFor(/全部で16問/);
+    const preIntro = await waitFor(/全部で16問/);
+    check(/配属前の確認テスト/.test(preIntro) && /主任/.test(preIntro), '事前テストの前に「配属前の確認テスト」の掲示と主任の一言');
     await snap('02-pre-intro');
     await click('練習問題を1問解く →');
     await answer(1, '練習問題');
-    await waitFor(/テスト（1回目）/);
+    const PRE = '配属前の確認テスト[\\s\\S]*/ 16';
+    await waitFor(new RegExp(PRE));
     await snap('03-pre-item');
-    await answer(5, 'テスト（1回目）');
+    await answer(5, PRE);
     // 途中で再読み込み → 6問目から
     await send('Page.reload');
     await sleep(2000);
     await send('Page.bringToFront');
     const afterReload = await waitFor(/問 \d+ \/ 16/);
     check(/問 6 \/ 16/.test(afterReload), '事前テストの途中で再読み込みすると続き（6問目）から再開する');
-    await answer(11, 'テスト（1回目）');
+    await answer(11, PRE);
 
-    await waitFor(/スマホ相談窓口の仕事/);
+    const b1 = await waitFor(/研修 1 \/ 2/);
+    check(/研修資料/.test(b1) && /先輩/.test(b1), '研修 1/2：「研修資料」の掲示と先輩の一言（グループ2は資料が先）');
+    await snap('04a-block1-intro');
+    await click('はじめる →');
+    await waitFor(/窓口の仕事/);
     const intro = await text();
     check(/確認ルール/.test(intro) && (intro.match(/照合する|可能性が高い/g) || []).length >= 3, '資料の1ページ目に確認ルール3つ');
     await snap('04-material-intro');
@@ -164,7 +171,11 @@ async function main() {
     await sleep(200);
     await click('次へ →');
 
-    // ゲーム（研究モード）：導入 → 朝の掲示 → 練習の窓口
+    // ゲーム（研究モード）：研修 2/2 の掲示 → 導入 → 朝の掲示 → 練習の窓口
+    const b2 = await waitFor(/研修 2 \/ 2/);
+    check(/実地研修/.test(b2), '研修 2/2：「実地研修」の掲示');
+    await snap('07a-block2-intro');
+    await click('はじめる →');
     await waitFor(/スキップ|スマホ相談窓口へ/);
     await snap('08-game-intro');
     await click('スキップ', false);
@@ -187,9 +198,10 @@ async function main() {
     await sleep(200);
     await click('次へ →');
 
-    await waitFor(/最後のテストです/);
+    const postIntro = await waitFor(/研修後の確認テスト/);
+    check(/1回目とは別の問題/.test(postIntro), '事後テストの前に「研修後の確認テスト」の掲示');
     await click('はじめる →');
-    await answer(16, 'テスト（2回目）');
+    await answer(16, '研修後の確認テスト[\\s\\S]*/ 16');
     await waitFor(/アンケート/);
     await snap('11-survey');
     await evaluate(`(()=>{const pick=(t)=>[...document.querySelectorAll('button')].filter(b=>b.innerText.replace(/\\n/g,'')===t);pick('ややそう思う').forEach(b=>b.click());})()`);
@@ -197,6 +209,7 @@ async function main() {
     await click('ゲーム');
     await click('送信する →');
     const done = await waitFor(/参加者コード/);
+    check(/研修修了/.test(done), '終了画面が「研修修了」');
     await snap('12-done');
     const code = (done.match(/\n([1-4][A-Z2-9]{5})\n/) || [])[1];
     check(!!code && code[0] === '2', `終了画面に参加者コード（先頭がグループ番号）：${code}`);
@@ -217,17 +230,17 @@ async function main() {
 
     console.log('B. /study/delayed');
     await open(base + 'study/delayed/');
-    await waitFor(/1週間後のテスト/);
+    await waitFor(/ふりかえりテスト/);
     await evaluate(`(()=>{const i=document.querySelector('input');const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(i,${JSON.stringify((code || '').toLowerCase())});i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
     await sleep(200);
     await click('次へ →');
-    await waitFor(/1週間前と同じ形式/);
+    await waitFor(/研修の内容を覚えているか/);
     await click('練習問題を1問解く →');
     await answer(1, '練習問題');
-    await answer(16, 'テスト（1週間後）');
+    await answer(16, 'ふりかえりテスト[\\s\\S]*/ 16');
     const review = await waitFor(/全問の答えと見分け方/);
     await snap('13-delayed-review');
-    check((review.match(/見分け方：/g) || []).length === 16, '答え合わせに16問');
+    check((review.match(/見分け方：/g) || []).length === 16 && /答え合わせ/.test(review), '答え合わせに16問');
     const d = await state('scamDetective.study2Delayed');
     check(d.answers.length === 16, `遅延 ${d.answers.length} 問を記録`);
     check(d.answers.every((a) => pre[a.twinId] === a.questionId), '遅延の表層が事前と同じ');

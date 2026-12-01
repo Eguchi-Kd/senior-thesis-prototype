@@ -9,6 +9,7 @@ import { buildTestItems, parseParticipantCode, twinSideFor } from "@/lib/researc
 import { conditionForTactic, type Group } from "@/lib/research2/design";
 import { STUDY2_TEMPLATES } from "@/lib/research2/items";
 import { saveDelayed } from "@/lib/research2/logger";
+import { TEST_FRAME } from "@/lib/research2/story";
 import { RATING_LABELS, type ClueField, type RatingTestItem } from "@/lib/research2/testItems";
 import type { Tactic } from "@/lib/research2/types";
 import { STUDY2_CONTENT_VERSION, STUDY2_SCHEMA_VERSION } from "@/lib/research2/version";
@@ -140,7 +141,8 @@ export default function DelayedClient() {
     case "intro":
       return <TestIntro phase="delayed" withPractice onStart={onStart} />;
     case "test":
-      return <RatingQuizRunner items={items} startIndex={s.answers.length} headerLabel="テスト（1週間後）" onSubmitOne={onAnswer} onComplete={onComplete} />;
+      return <RatingQuizRunner items={items} startIndex={s.answers.length} headerLabel={TEST_FRAME.delayed.title}
+          theme="desk" onSubmitOne={onAnswer} onComplete={onComplete} />;
     case "review":
       return <Review items={items} answers={s.answers} />;
   }
@@ -159,9 +161,10 @@ function CodeForm({ onSubmit }: { onSubmit: (code: string, group: Group) => void
   };
   return (
     <Screen>
-      <div className="w-full max-w-md rounded-2xl bg-gray-900 p-6 text-gray-100 shadow-xl">
-        <h1 className="text-2xl font-bold">1週間後のテスト</h1>
-        <p className="mt-2 text-gray-300">1週間前に受け取った参加者コード（6文字）を入力してください。</p>
+      <article className="desk-paper w-full max-w-md bg-[#ece6d2] p-6 text-[var(--desk-ink)]">
+        <p className="font-pixel text-center text-[13px] tracking-[0.3em] text-[var(--desk-slate)]">スマホ相談窓口　新人研修</p>
+        <h1 className="font-pixel text-center text-3xl font-bold tracking-widest">{TEST_FRAME.delayed.title}</h1>
+        <p className="mt-3">1週間前に受け取った参加者コード（6文字）を入力してください。</p>
         <input
           value={text}
           onChange={(e) => {
@@ -173,16 +176,20 @@ function CodeForm({ onSubmit }: { onSubmit: (code: string, group: Group) => void
           }}
           maxLength={8}
           autoFocus
-          className="mt-4 w-full rounded-lg bg-gray-800 p-3 text-center font-mono text-3xl tracking-[0.3em] uppercase"
+          className="mt-4 w-full rounded-sm border-2 border-[var(--desk-ink)] bg-white p-3 text-center font-mono text-3xl tracking-[0.3em] uppercase"
           aria-label="参加者コード"
         />
-        {error && <p className="mt-2 text-sm text-red-400">コードが正しくありません。記録用紙のコードを確かめてください。</p>}
+        {error && <p className="mt-2 text-sm text-red-700">コードが正しくありません。記録用紙のコードを確かめてください。</p>}
         <div className="mt-5 text-right">
-          <button type="button" onClick={submit} className="min-h-12 rounded-lg bg-blue-600 px-6 text-lg font-bold text-white hover:bg-blue-500">
+          <button
+            type="button"
+            onClick={submit}
+            className="font-pixel min-h-12 rounded-sm border-4 border-[var(--desk-ink)] bg-[var(--desk-yellow)] px-6 text-lg font-bold text-[var(--desk-ink)]"
+          >
             次へ →
           </button>
         </div>
-      </div>
+      </article>
     </Screen>
   );
 }
@@ -214,10 +221,11 @@ function Review({ items, answers }: { items: RatingTestItem[]; answers: Study2An
     window.scrollTo(0, 0);
   }, []);
   return (
-    <main className="min-h-dvh bg-gray-950 px-4 py-8 text-gray-100">
+    <main className="desk-surface min-h-dvh px-4 py-8 text-[var(--desk-paper)]">
       <div className="mx-auto max-w-3xl">
-        <h1 className="text-2xl font-bold">ご協力ありがとうございました</h1>
-        <p className="mt-2 text-gray-300">
+        <p className="font-pixel text-[13px] tracking-[0.3em] text-[var(--desk-paper-shade)]">スマホ相談窓口　新人研修</p>
+        <h1 className="font-pixel text-3xl font-bold tracking-widest">答え合わせ</h1>
+        <p className="mt-2">
           今回のテストは {items.length} 問中 {correctCount} 問が正解でした。研究はこれで終わりです。最後に、全問の答えと見分け方を確認してください。
         </p>
         <ol className="mt-5 space-y-4">

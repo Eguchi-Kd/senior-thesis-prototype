@@ -49,7 +49,7 @@ export function StudyMaterial({ set, onStart, onView, onDone }: Props) {
     <main className="min-h-dvh bg-[#e9e4d6] px-4 py-6 text-gray-900">
       <div className="mx-auto max-w-3xl">
         <p className="mb-2 text-center text-sm text-gray-600">
-          資料を読む（{page + 1} / {pages} ページ）
+          スマホ相談窓口　研修資料（{page + 1} / {pages} ページ）
         </p>
         {page === 0 ? <IntroPage /> : <CasePage c={cases[page - 1]} index={page} />}
         <div className="mt-5 flex justify-between gap-3">
@@ -74,7 +74,7 @@ export function StudyMaterial({ set, onStart, onView, onDone }: Props) {
 function IntroPage() {
   return (
     <article className="rounded-xl bg-white p-5 shadow">
-      <h1 className="text-2xl font-bold">スマホ相談窓口の仕事</h1>
+      <h1 className="text-2xl font-bold">窓口の仕事</h1>
       <div className="mt-3 space-y-2 text-[17px] leading-relaxed">
         {INTRO_STUDY.map((l, i) => (
           <p key={i}>{l.text}</p>

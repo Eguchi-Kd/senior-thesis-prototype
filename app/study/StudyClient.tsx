@@ -4,11 +4,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { RatingQuizRunner, type RatingQuizResult } from "@/components/ui/RatingQuizRunner";
 import { StudyGameBlock } from "@/components/research2/StudyGameBlock";
 import { StudyMaterial } from "@/components/research2/StudyMaterial";
-import { ConsentStep, DoneScreen, Screen, SurveyForm, TestIntro, TlxForm } from "@/components/research2/StudySteps";
+import { BlockIntro, ConsentStep, DoneScreen, Screen, SurveyForm, TestIntro, TlxForm } from "@/components/research2/StudySteps";
 import { BASE_PATH } from "@/lib/basePath";
 import { buildTestItems } from "@/lib/research2/assignment";
 import { isGroup, type Group } from "@/lib/research2/design";
 import { saveStudy2 } from "@/lib/research2/logger";
+import { TEST_FRAME } from "@/lib/research2/story";
 import { useDeskStore } from "@/store/deskStore";
 import { currentBlock, toStudy2Payload, useStudy2Store, type GameBlockRecord } from "@/store/study2Store";
 
@@ -103,15 +104,19 @@ function PhaseScreen() {
   }, []);
 
   const block = currentBlock(s);
+  // 学習ブロックの前の掲示（研修 1/2・2/2）。再読み込みで再開したときは、もう始めているブロックなら出さない
+  const blockStarted = block?.kind === "game" ? s.gameStarted : s.materialStartedAt !== null;
+  const [introDone, setIntroDone] = useState<number | null>(null);
   switch (s.phase) {
     case "consent":
       return <ConsentStep group={s.group ?? 0} onAgree={s.agree} />;
     case "preIntro":
       return <TestIntro phase="pre" withPractice onStart={advance} />;
     case "pre":
-      return <RatingQuizRunner key="pre" items={preItems} startIndex={s.preTest.length} headerLabel="テスト（1回目）" onSubmitOne={onPre} onComplete={finishPre} />;
+      return <RatingQuizRunner key="pre" items={preItems} startIndex={s.preTest.length} headerLabel={TEST_FRAME.pre.title} theme="desk" onSubmitOne={onPre} onComplete={finishPre} />;
     case "block":
       if (!block) return null;
+      if (!blockStarted && introDone !== s.blockIndex) return <BlockIntro kind={block.kind} index={s.blockIndex} onStart={() => setIntroDone(s.blockIndex)} />;
       return block.kind === "game" ? (
         <StudyGameBlock set={block.set} started={s.gameStarted} onStarted={onGameStarted} onDone={onGameDone} />
       ) : (
@@ -140,7 +145,7 @@ function PhaseScreen() {
     case "postIntro":
       return <TestIntro phase="post" withPractice={false} onStart={advance} />;
     case "post":
-      return <RatingQuizRunner key="post" items={postItems} startIndex={s.postTest.length} headerLabel="テスト（2回目）" onSubmitOne={onPost} onComplete={finishPost} />;
+      return <RatingQuizRunner key="post" items={postItems} startIndex={s.postTest.length} headerLabel={TEST_FRAME.post.title} theme="desk" onSubmitOne={onPost} onComplete={finishPost} />;
     case "survey":
       return (
         <SurveyForm
