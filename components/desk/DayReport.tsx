@@ -18,12 +18,14 @@ interface Props {
   newCards: number[];
   isLastDay: boolean;
   onNext: () => void;
+  /** 最終日のボタンの文言（研究モードでは研究の流れへ戻る） */
+  lastLabel?: string;
 }
 
 const LINE_MS = 420;
 
 // 終業：黒地に1行ずつ打たれる日次レポート（判定数・見逃し・止めすぎ・信頼度）→ 主任の講評 → 今日の手口カード
-export function DayReport({ day, logs, trust, newCards, isLastDay, onNext }: Props) {
+export function DayReport({ day, logs, trust, newCards, isLastDay, onNext, lastLabel = "研修の結果へ →" }: Props) {
   const correct = logs.filter((l) => l.correct).length;
   const misses = logs.filter((l) => l.outcome === "miss").length;
   const falseAlarms = logs.filter((l) => l.outcome === "fa").length;
@@ -85,7 +87,7 @@ export function DayReport({ day, logs, trust, newCards, isLastDay, onNext }: Pro
           }}
           className="font-pixel mt-auto min-h-12 w-full rounded-sm border-2 border-[var(--desk-paper)] text-lg font-bold"
         >
-          {!done ? "▼ 続き" : isLastDay ? "研修の結果へ →" : `${day + 1}日目へ →`}
+          {!done ? "▼ 続き" : isLastDay ? lastLabel : `${day + 1}日目へ →`}
         </button>
       </section>
       <section className="scroll-contain min-h-0 overflow-y-auto">

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { BoothScreen } from "@/components/desk/booth/BoothScreen";
+import { BoothCase } from "@/components/desk/BoothCase";
 import { TitleScreen } from "@/components/desk/TitleScreen";
 import { IntroScreen } from "@/components/desk/IntroScreen";
 import { MorningScreen } from "@/components/desk/MorningScreen";
@@ -14,7 +15,6 @@ import { useViewportGuard } from "@/components/desk/DeskOrientationButton";
 import { buildDayPlans, scenarioForCase } from "@/lib/desk/days";
 import { toCase } from "@/lib/desk/scenarioAdapter";
 import { INITIAL_TRUST } from "@/lib/desk/scoring";
-import { INTERLUDE, SPEAKER_NAME } from "@/lib/desk/story";
 import { playSound, preloadSounds, stopSound } from "@/lib/desk/sfx";
 import type { CaseLog, Confidence } from "@/lib/desk/types";
 import { currentDayPlan, currentOrder, currentScenarioId, toDeskSession, useDeskStore, type DeskState } from "@/store/deskStore";
@@ -70,7 +70,7 @@ function Flow({ debug, trustOverride }: { debug: boolean; trustOverride: number 
   const plan = currentDayPlan(s);
   const scenarioId = currentScenarioId(s);
   const order = currentOrder(s);
-  const plans = buildDayPlans(s.caseOrder);
+  const plans = buildDayPlans(s.caseOrder, s.studyMode);
 
   // BGM：窓口を開けてから日次レポートまで流し、結末で止める。再読み込みで再開した場合も音を読み込み直す
   useEffect(() => {
@@ -163,42 +163,6 @@ function FlowScreen({
         />
       );
   }
-}
-
-// 窓口の1件。先輩の一言（あれば）は、相談者を呼ぶ前の吹き出しに出す。
-// 判定後からの再開（resumeLog）は最初に描いたときだけ見る（通常の判定で後から値が入っても作り直さない）
-function BoothCase(props: {
-  scenarioId: number;
-  day: number;
-  indexInDay: number;
-  casesInDay: number;
-  order: number;
-  trust: number;
-  cards: number[];
-  resumeLog: CaseLog | null;
-  nextLabel: string;
-  onDecided: (log: CaseLog) => void;
-  onNext: (reviewViewMs: number | null) => void;
-}) {
-  const [resumeLog] = useState(props.resumeLog);
-  const caseData = useMemo(() => toCase(scenarioForCase(props.scenarioId)), [props.scenarioId]);
-  const line = INTERLUDE[`${props.day}-${props.indexInDay}`]?.[0];
-  return (
-    <BoothScreen
-      caseData={caseData}
-      day={props.day}
-      indexInDay={props.indexInDay}
-      casesInDay={props.casesInDay}
-      order={props.order}
-      trust={props.trust}
-      cards={props.cards}
-      resumeLog={resumeLog}
-      idleLine={line ? `${SPEAKER_NAME[line.speaker]}：${line.text}` : undefined}
-      nextLabel={props.nextLabel}
-      onDecided={props.onDecided}
-      onNext={props.onNext}
-    />
-  );
 }
 
 // 1件だけ遊ぶ確認用の画面（`?case=<id>`）。ストアには記録しない

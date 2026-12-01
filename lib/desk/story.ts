@@ -32,6 +32,21 @@ export const INTRO: Line[] = [
   },
 ];
 
+/** 研究モードの導入（研究2）。「3日間」とは言わず、止めすぎにもコストがあることは通常の導入と同じ文で伝える */
+export const INTRO_STUDY: Line[] = [
+  INTRO[0],
+  INTRO[1],
+  {
+    speaker: "chief",
+    text: "気をつけてほしいのは、止めすぎも失敗だということ。本物を止めれば相談者は困る。見逃しと同じだけ、信頼を失う。今日は頼んだよ。",
+  },
+];
+
+/** 研究モードの朝の一言（研究2）。確認ルールは3つとも最初から出す */
+export const MORNING_STUDY: Line[] = [
+  { speaker: "chief", text: "今日は先輩に操作を教わってから、2件を担当してもらう。確認ルールは3つ。どれも大事だから、迷ったら見直すこと。" },
+];
+
 /** 朝の掲示での主任の一言（日ごと） */
 export const MORNING: Record<number, Line[]> = {
   1: [{ speaker: "chief", text: "今日から3日間の研修だ。まずは先輩に操作を教わってから、2件を担当してもらう。" }],

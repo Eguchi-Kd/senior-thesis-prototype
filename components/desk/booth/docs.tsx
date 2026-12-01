@@ -5,7 +5,8 @@
 import type { CaseDocument, CaseNotification, Confidence, Decision, FieldRef, NotifField, Case, CaseLog } from "@/lib/desk/types";
 import { useState } from "react";
 import { rulesForDay } from "@/lib/desk/days";
-import { MORNING } from "@/lib/desk/story";
+import { MORNING, MORNING_STUDY } from "@/lib/desk/story";
+import { useDeskStore } from "@/store/deskStore";
 import type { Persona } from "@/lib/desk/personas";
 import { notifFieldLabel } from "@/lib/desk/fieldRef";
 import { sameRef } from "@/lib/desk/keyPairs";
@@ -152,10 +153,12 @@ export function SlipBody({
  *  初めは今日のページを開き、タブで過去の日をめくれる。中身は rulesForDay と MORNING から作る（新しい文は書かない） */
 export function BulletinBody({ day, onFlip }: { day: number; onFlip: (day: number) => void }) {
   const [page, setPage] = useState(day);
-  const rules = rulesForDay(page);
+  // 研究モード（研究2）では3つとも最初から。確認用の ?case= 画面はストアを使わないので通常どおり
+  const studyMode = useDeskStore((s) => s.studyMode);
+  const rules = rulesForDay(page, studyMode);
   const newRule = rules.find((r) => r.isNew);
   const oldRules = rules.filter((r) => !r.isNew);
-  const chiefLine = MORNING[page]?.[0]?.text;
+  const chiefLine = (studyMode ? MORNING_STUDY : MORNING[page])?.[0]?.text;
   const days = Array.from({ length: day }, (_, i) => i + 1);
   return (
     <div className="text-[var(--desk-ink)]">
@@ -181,7 +184,9 @@ export function BulletinBody({ day, onFlip }: { day: number; onFlip: (day: numbe
           ))}
         </div>
       )}
-      <p className="font-pixel border-b-4 border-double border-[var(--desk-ink)] pb-0.5 text-center text-lg font-bold tracking-widest">窓口だより　研修{page}日目</p>
+      <p className="font-pixel border-b-4 border-double border-[var(--desk-ink)] pb-0.5 text-center text-lg font-bold tracking-widest">
+        {studyMode ? "窓口だより" : `窓口だより　研修${page}日目`}
+      </p>
       {newRule && (
         <div className="mt-1">
           <p className="font-pixel inline-block bg-[var(--desk-red)] px-1 text-[12px] font-bold text-white">{page === day ? "本日から追加" : `${page}日目に追加`}</p>
@@ -190,7 +195,7 @@ export function BulletinBody({ day, onFlip }: { day: number; onFlip: (day: numbe
       )}
       {oldRules.length > 0 && (
         <div className="mt-1 border-t border-[var(--desk-ash)] pt-1">
-          <p className="font-pixel text-[12px] font-bold text-[var(--desk-slate)]">引き続き守ること</p>
+          <p className="font-pixel text-[12px] font-bold text-[var(--desk-slate)]">{newRule ? "引き続き守ること" : "今日の確認ルール"}</p>
           <ul className="list-disc pl-5 text-[14px] leading-snug">
             {oldRules.map((r) => (
               <li key={r.id}>{r.text}</li>

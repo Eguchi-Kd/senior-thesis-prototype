@@ -1,4 +1,5 @@
 // 日ごとの構成と確認ルール（設計書 §3.1）。
+// 研究2の研究モード（docs/研究2_テスト組み込み計画_試行版.md §2.3）では、2件＝1日で、ルールは3つとも最初から出す。
 // 案件の順番は固定だが、研究2の条件割り当て（手口2つだけをゲームで学ぶ）に備えて、
 // 任意のシナリオ ID の並びから日割りを作れるようにする（6件固定にしない）。
 
@@ -45,18 +46,21 @@ export interface DayPlan {
   practiceFirst: boolean;
   /** その日までに有効なルール（新しいものは isNew） */
   rules: (Rule & { isNew: boolean })[];
+  /** 研究モード：ルールを日ごとに増やさず、3つとも最初から「今日の確認ルール」として出す */
+  allRules: boolean;
 }
 
 /** 既定の案件順：詐欺と安全を各日に混ぜ、「最後の日は安全ばかり」のような予測をさせない */
 export const DEFAULT_CASE_ORDER: number[] = [1, 101, 3, 2, 4, 102];
 
-/** その日までに有効なルール一覧を作る */
-export function rulesForDay(day: number): DayPlan["rules"] {
+/** その日までに有効なルール一覧を作る。all（研究モード）なら日に関係なく3つとも、新しい印なしで返す */
+export function rulesForDay(day: number, all = false): DayPlan["rules"] {
+  if (all) return RULES.map((r) => ({ ...r, isNew: false }));
   return RULES.filter((r) => r.day <= day).map((r) => ({ ...r, isNew: r.day === day }));
 }
 
 /** シナリオ ID の並びから日割りを作る。CASES_PER_DAY 件ずつ区切る */
-export function buildDayPlans(caseOrder: number[] = DEFAULT_CASE_ORDER): DayPlan[] {
+export function buildDayPlans(caseOrder: number[] = DEFAULT_CASE_ORDER, allRules = false): DayPlan[] {
   const plans: DayPlan[] = [];
   for (let i = 0; i < caseOrder.length; i += CASES_PER_DAY) {
     const day = plans.length + 1;
@@ -64,7 +68,8 @@ export function buildDayPlans(caseOrder: number[] = DEFAULT_CASE_ORDER): DayPlan
       day,
       caseIds: caseOrder.slice(i, i + CASES_PER_DAY),
       practiceFirst: day === 1,
-      rules: rulesForDay(day),
+      rules: rulesForDay(day, allRules),
+      allRules,
     });
   }
   return plans;

@@ -2,7 +2,7 @@
 
 import { motion } from "framer-motion";
 import type { DayPlan } from "@/lib/desk/days";
-import { MORNING, SPEAKER_NAME } from "@/lib/desk/story";
+import { MORNING, MORNING_STUDY, SPEAKER_NAME } from "@/lib/desk/story";
 import { Portrait } from "./Portrait";
 import { SoundToggle } from "./SoundToggle";
 
@@ -14,7 +14,7 @@ interface Props {
 
 // 朝：「窓口だより」という新聞風の紙が机に落ちてくる。見出しは日付と今日の確認ルール（NEW を強調）、主任の一言
 export function MorningScreen({ plan, trust, onOpen }: Props) {
-  const lines = MORNING[plan.day] ?? [];
+  const lines = plan.allRules ? MORNING_STUDY : (MORNING[plan.day] ?? []);
   const newRule = plan.rules.find((r) => r.isNew);
   const oldRules = plan.rules.filter((r) => !r.isNew);
   return (
@@ -28,7 +28,7 @@ export function MorningScreen({ plan, trust, onOpen }: Props) {
         <header className="border-b-4 border-double border-[var(--desk-ink)] pb-1 text-center">
           <p className="font-pixel text-[12px] tracking-[0.4em] text-[var(--desk-slate)]">スマホ相談窓口　職員向け</p>
           <h1 className="font-pixel text-3xl font-bold tracking-widest">窓口だより</h1>
-          <p className="font-pixel text-[13px]">研修 {plan.day} 日目　／　今日の案件 {plan.practiceFirst ? "練習1件＋" : ""}{plan.caseIds.length}件</p>
+          <p className="font-pixel text-[13px]">{plan.allRules ? "本日" : `研修 ${plan.day} 日目`}　／　今日の案件 {plan.practiceFirst ? "練習1件＋" : ""}{plan.caseIds.length}件</p>
         </header>
         {newRule && (
           <section className="mt-2">
@@ -38,7 +38,7 @@ export function MorningScreen({ plan, trust, onOpen }: Props) {
         )}
         {oldRules.length > 0 && (
           <section className="mt-2 border-t border-[var(--desk-ash)] pt-1">
-            <p className="font-pixel text-[13px] font-bold text-[var(--desk-slate)]">引き続き守ること</p>
+            <p className="font-pixel text-[13px] font-bold text-[var(--desk-slate)]">{newRule ? "引き続き守ること" : "今日の確認ルール"}</p>
             <ul className="mt-0.5 list-disc pl-5 text-[15px] leading-snug">
               {oldRules.map((r) => (
                 <li key={r.id}>{r.text}</li>

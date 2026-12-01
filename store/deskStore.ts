@@ -35,8 +35,12 @@ export interface DeskState {
   dayDurationsMs: number[];
   /** 導入をスキップしたか */
   introSkipped: boolean;
+  /** 研究2の研究モード（/study から開始）。ルールを3つとも最初から出し、結末の代わりに研究の流れへ戻る */
+  studyMode: boolean;
 
   start: () => void;
+  /** 研究モードで始める（導入から。案件の並びは研究の組で決まる） */
+  startStudy: (caseOrder: number[]) => void;
   finishIntro: (skipped: boolean) => void;
   openDesk: () => void;
   recordCase: (log: CaseLog) => void;
@@ -71,6 +75,7 @@ const initialState = () => ({
   dayStartedAt: null as number | null,
   dayDurationsMs: [] as number[],
   introSkipped: false,
+  studyMode: false,
 });
 
 // サーバー（静的書き出し時）では何も保存しないダミーストレージ
@@ -108,6 +113,8 @@ export const useDeskStore = create<DeskState>()(
 
       start: () => set({ ...initialState(), phase: "intro", startedAt: Date.now() }),
 
+      startStudy: (caseOrder) => set({ ...initialState(), phase: "intro", startedAt: Date.now(), caseOrder, studyMode: true }),
+
       finishIntro: (skipped) => set({ phase: "morning", introSkipped: skipped, dayStartedAt: Date.now() }),
 
       openDesk: () => set({ phase: "case" }),
@@ -128,7 +135,7 @@ export const useDeskStore = create<DeskState>()(
 
       nextAfterFeedback: () => {
         const s = get();
-        const plans = buildDayPlans(s.caseOrder);
+        const plans = buildDayPlans(s.caseOrder, s.studyMode);
         const plan = plans[s.dayIndex];
         if (!s.practiceDone && plan?.practiceFirst) {
           set({ practiceDone: true, phase: "case", lastLog: null });
@@ -144,7 +151,7 @@ export const useDeskStore = create<DeskState>()(
 
       nextDay: () => {
         const s = get();
-        const plans = buildDayPlans(s.caseOrder);
+        const plans = buildDayPlans(s.caseOrder, s.studyMode);
         const duration = s.dayStartedAt === null ? 0 : Date.now() - s.dayStartedAt;
         const dayDurationsMs = [...s.dayDurationsMs, duration];
         const nextIndex = s.dayIndex + 1;
@@ -169,12 +176,12 @@ export const useDeskStore = create<DeskState>()(
 );
 
 /** 現在の日の構成 */
-export function currentDayPlan(s: Pick<DeskState, "caseOrder" | "dayIndex">): DayPlan | undefined {
-  return buildDayPlans(s.caseOrder)[s.dayIndex];
+export function currentDayPlan(s: Pick<DeskState, "caseOrder" | "dayIndex" | "studyMode">): DayPlan | undefined {
+  return buildDayPlans(s.caseOrder, s.studyMode)[s.dayIndex];
 }
 
 /** いま開くべき案件の scenarioId（練習は 0）。案件フェーズ以外では null */
-export function currentScenarioId(s: Pick<DeskState, "caseOrder" | "dayIndex" | "caseIndex" | "practiceDone" | "phase">): number | null {
+export function currentScenarioId(s: Pick<DeskState, "caseOrder" | "dayIndex" | "caseIndex" | "practiceDone" | "phase" | "studyMode">): number | null {
   if (s.phase !== "case") return null;
   const plan = currentDayPlan(s);
   if (!plan) return null;
@@ -183,7 +190,7 @@ export function currentScenarioId(s: Pick<DeskState, "caseOrder" | "dayIndex" | 
 }
 
 /** 通し番号（練習を含まない、1始まり）。練習は 0 */
-export function currentOrder(s: Pick<DeskState, "caseOrder" | "dayIndex" | "caseIndex" | "practiceDone" | "phase">): number {
+export function currentOrder(s: Pick<DeskState, "caseOrder" | "dayIndex" | "caseIndex" | "practiceDone" | "phase" | "studyMode">): number {
   if (currentScenarioId(s) === 0) return 0;
   const plans = buildDayPlans(s.caseOrder);
   let n = 0;
