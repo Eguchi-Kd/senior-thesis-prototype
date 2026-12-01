@@ -371,21 +371,78 @@
   animation-timing-function: linear;
   animation-fill-mode: both;
 }
+/* 相談者がガラスの外（一歩奥）にいると分かるよう、窓口の前でも 0.9 倍にとどめる。Entrant.tsx の FAR_SCALE・NEAR_SCALE と同じ値 */
 @keyframes entrant-approach {
-  0% { transform: scale(0.82) translateY(0); }
-  16% { transform: scale(0.85) translateY(-3px); }
-  33% { transform: scale(0.88) translateY(0); }
-  50% { transform: scale(0.91) translateY(-3px); }
-  66% { transform: scale(0.94) translateY(0); }
-  83% { transform: scale(0.97) translateY(-3px); }
-  100% { transform: scale(1) translateY(0); }
+  0% { transform: scale(0.74) translateY(0); }
+  16% { transform: scale(0.767) translateY(-3px); }
+  33% { transform: scale(0.793) translateY(0); }
+  50% { transform: scale(0.82) translateY(-3px); }
+  66% { transform: scale(0.847) translateY(0); }
+  83% { transform: scale(0.873) translateY(-3px); }
+  100% { transform: scale(0.9) translateY(0); }
 }
 @keyframes entrant-retreat {
-  0% { transform: scale(1) translateY(0); }
-  16% { transform: scale(0.97) translateY(-3px); }
-  33% { transform: scale(0.94) translateY(0); }
-  50% { transform: scale(0.91) translateY(-3px); }
-  66% { transform: scale(0.88) translateY(0); }
-  83% { transform: scale(0.85) translateY(-3px); }
-  100% { transform: scale(0.82) translateY(0); }
+  0% { transform: scale(0.9) translateY(0); }
+  16% { transform: scale(0.873) translateY(-3px); }
+  33% { transform: scale(0.847) translateY(0); }
+  50% { transform: scale(0.82) translateY(-3px); }
+  66% { transform: scale(0.793) translateY(0); }
+  83% { transform: scale(0.767) translateY(-3px); }
+  100% { transform: scale(0.74) translateY(0); }
+}
+
+/* 会話の「クリックで進む」合図：▼ が点滅しながら少し上下する */
+.dialogue-next-dot {
+  display: inline-block;
+  animation: dialogue-next-dot 0.9s steps(2, jump-none) infinite;
+}
+@keyframes dialogue-next-dot {
+  0% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0.15; transform: translateY(3px); }
+}
+
+/* 研究2のスライダー式の回答（負荷の評定・アンケート）。未回答（is-unset）の間はつまみを出さない */
+.study-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 28px;
+  background: transparent;
+  cursor: pointer;
+}
+.study-slider::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #4b5563, #9ca3af);
+}
+.study-slider::-moz-range-track {
+  height: 8px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #4b5563, #9ca3af);
+}
+.study-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  margin-top: -8px;
+  border-radius: 9999px;
+  background: var(--desk-yellow);
+  border: 3px solid var(--desk-ink);
+}
+.study-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: var(--desk-yellow);
+  border: 3px solid var(--desk-ink);
+}
+.study-slider.is-unset::-webkit-slider-thumb {
+  opacity: 0;
+}
+.study-slider.is-unset::-moz-range-thumb {
+  opacity: 0;
+}
+.study-slider:focus-visible {
+  outline: 2px solid var(--desk-yellow);
+  outline-offset: 4px;
 }

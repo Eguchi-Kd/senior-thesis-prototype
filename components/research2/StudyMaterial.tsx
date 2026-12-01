@@ -46,7 +46,8 @@ export function StudyMaterial({ set, onStart, onView, onDone }: Props) {
   };
 
   return (
-    <main className="min-h-dvh bg-[#e9e4d6] px-4 py-6 text-gray-900">
+    // data-scroll-page：「下にスクロール」の合図を、ページごとに一度いちばん下まで見たら出さないための目印（components/ui/ScrollHint.tsx）
+    <main className="min-h-dvh bg-[#e9e4d6] px-4 py-6 text-gray-900" data-scroll-page={`material-${set}-${page}`}>
       <div className="mx-auto max-w-3xl">
         <p className="mb-2 text-center text-sm text-gray-600">
           スマホ相談窓口　研修資料（{page + 1} / {pages} ページ）

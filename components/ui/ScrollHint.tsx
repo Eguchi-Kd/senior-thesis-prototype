@@ -83,11 +83,39 @@ export const ScrollPanel = forwardRef<HTMLDivElement, { className?: string; chil
   },
 );
 
-// ページ全体が縦に長い画面用：画面の下に固定して出す
+// ページ全体が縦に長い画面用：画面の下に固定して出す。
+// data-scroll-page="<ページの識別子>" を持つ要素がある画面（研究2の資料）では、そのページを一度いちばん下まで
+// 見たら、同じページではもう出さない（上へ戻っても出さない）。目印のない画面（研究1など）は今までどおり
 export function PageScrollHint() {
   const getEl = useCallback(() => document.body, []);
   const more = useOverflow(getEl, "page");
-  if (!more) return null;
+  const [pageKey, setPageKey] = useState<string | null>(null);
+  const [seen, setSeen] = useState<ReadonlySet<string>>(() => new Set());
+  // ページの識別子の変化を直接見張る（「続きがある」のまま次のページへ移ったときも、新しいページとして扱うため）。
+  // 「いちばん下まで見た」は、その時点のページと位置から直接判定する（state の more を使うと、いちばん下で
+  // 次のページへ移った瞬間に、まだ見ていない新しいページを「見た」と記録してしまうことがあるため）
+  useEffect(() => {
+    const check = () => {
+      const key = document.querySelector("[data-scroll-page]")?.getAttribute("data-scroll-page") ?? null;
+      setPageKey(key);
+      if (!key) return;
+      const d = document.documentElement;
+      const scrollable = d.scrollHeight - window.innerHeight > MORE_PX;
+      const atBottom = d.scrollHeight - window.scrollY - window.innerHeight <= MORE_PX;
+      if (scrollable && atBottom) setSeen((prev) => (prev.has(key) ? prev : new Set(prev).add(key)));
+    };
+    check();
+    window.addEventListener("scroll", check, { passive: true });
+    window.addEventListener("resize", check);
+    const mo = new MutationObserver(check);
+    mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-scroll-page"] });
+    return () => {
+      window.removeEventListener("scroll", check);
+      window.removeEventListener("resize", check);
+      mo.disconnect();
+    };
+  }, []);
+  if (!more || (pageKey && seen.has(pageKey))) return null;
   return (
     <div aria-hidden className="pointer-events-none fixed inset-x-0 bottom-3 z-[70] flex justify-center">
       <Badge dark />

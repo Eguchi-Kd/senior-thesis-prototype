@@ -111,6 +111,15 @@ async function main() {
       await send('Page.bringToFront');
     };
     const state = (key) => evaluate(`JSON.parse(sessionStorage.getItem(${JSON.stringify(key)}) || 'null')?.state`);
+    // スライダー（input[type=range]）を i 番目から順に値 vals[i] にする。React が拾うよう input イベントを送り、
+    // 指を離す（pointerup）も送る。未回答のつまみの位置（中央）と同じ値を選んだときは input では変化が伝わらないため、
+    // 実際の操作と同じく pointerup で値が取られることも確かめる
+    const setSliders = (vals) =>
+      evaluate(
+        `(()=>{const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;const v=${JSON.stringify(vals)};[...document.querySelectorAll('input[type=range]')].forEach((el,i)=>{set.call(el,String(v[i%v.length]));el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new PointerEvent('pointerup',{bubbles:true}));});})()`,
+      );
+    const nextDisabled = () => evaluate(`[...document.querySelectorAll('button')].find((b)=>b.innerText.trim()==='次へ →')?.disabled`);
+    const hint = () => evaluate(`document.body.innerText.includes('下にスクロール')`);
 
     // 評定式テストを n 問解く（評定はばらす。決め手は「特になし」）
     const ratings = ['確実に正常', 'たぶん詐欺', 'どちらかといえば正常', '確実に詐欺'];
@@ -161,14 +170,26 @@ async function main() {
     const m1 = await text();
     check(/家族|兄/.test(m1) && /答え：/.test(m1), '資料の事例1（組B：S2）に証拠と答えが出る');
     await snap('05-material-case1');
+    // 「下にスクロール」：最初は出る → いちばん下まで見る → 上へ戻っても出ない
+    check(await hint(), '資料：長いページでは「下にスクロール」が出る');
+    await evaluate('window.scrollTo(0, document.documentElement.scrollHeight)');
+    await sleep(600);
+    await evaluate('window.scrollTo(0, 0)');
+    await sleep(600);
+    check(!(await hint()), '資料：一度いちばん下まで見たら、上へ戻っても「下にスクロール」を出さない');
     await click('次のページ →');
     await waitFor(/事例 2/);
+    await sleep(600);
+    check(await hint(), '資料：次のページでは改めて「下にスクロール」が出る');
     await snap('06-material-case2');
     await click('読み終えた →');
     await waitFor(/いま終えた「資料を読む学習」について/);
     await snap('07-tlx');
-    await evaluate(`[...document.querySelectorAll('[role=radiogroup]')].forEach((g,i)=>g.children[(i*3)%21].click())`);
+    check((await nextDisabled()) === true, '負荷の評定：未回答のうちは「次へ」が押せない');
+    check((await evaluate(`document.querySelectorAll('input[type=range].is-unset').length`)) === 6, '負荷の評定：6項目ともつまみなし（未回答）で始まる');
+    await setSliders([0, 3, 6, 9, 12, 15]);
     await sleep(200);
+    await snap('07b-tlx-answered');
     await click('次へ →');
 
     // ゲーム（研究モード）：研修 2/2 の掲示 → 導入 → 朝の掲示 → 練習の窓口
@@ -178,6 +199,14 @@ async function main() {
     await click('はじめる →');
     await waitFor(/スキップ|スマホ相談窓口へ/);
     await snap('08-game-intro');
+    // 会話：枠のクリックで進む（打ち途中なら全文表示 → もう一度で次の行）
+    const talk = `document.querySelector('[aria-label="クリックで会話を進める"]').click()`;
+    await evaluate(talk);
+    await sleep(150);
+    await evaluate(talk);
+    await sleep(300);
+    check(/2 \/ 3/.test(await text()), '会話：枠をクリックすると次の行へ進む');
+    check(!(await evaluate(`[...document.querySelectorAll('button')].some((b)=>b.innerText.includes('次へ ▶'))`)), '会話：「次へ」ボタンがない');
     await click('スキップ', false);
     await waitFor(/窓口だより/);
     const morning = await text();
@@ -189,12 +218,15 @@ async function main() {
     await snap('10-game-booth');
     const booth = await text();
     check(/練習/.test(booth), 'ゲーム：練習の窓口が開く');
+    const props = await evaluate(`[...document.querySelectorAll('img')].filter((i)=>i.src.includes('/props/pencup.png')||i.src.includes('/props/tray.png')).length`);
+    check(props === 2, `窓口：手前の小物（ペン立て・書類トレイ）がある（${props}）`);
+    check(/スマホ相談窓口/.test(booth), '窓口：ガラスのステッカーがある');
     const desk = await state('scamDetective.desk');
     check(desk?.studyMode === true && JSON.stringify(desk?.caseOrder) === '[1,101]', 'ゲーム：研究モード・組A（S1・S101）で始まっている');
     // 案件の操作（書類・照合・スタンプ）は人が確認する。ここでは段階を飛ばす
     await click('段階を飛ばす');
     await waitFor(/いま終えた「ゲーム」について/);
-    await evaluate(`[...document.querySelectorAll('[role=radiogroup]')].forEach((g,i)=>g.children[(i*5)%21].click())`);
+    await setSliders([5, 10, 15, 20, 1, 2]);
     await sleep(200);
     await click('次へ →');
 
@@ -204,8 +236,10 @@ async function main() {
     await answer(16, '研修後の確認テスト[\\s\\S]*/ 16');
     await waitFor(/アンケート/);
     await snap('11-survey');
-    await evaluate(`(()=>{const pick=(t)=>[...document.querySelectorAll('button')].filter(b=>b.innerText.replace(/\\n/g,'')===t);pick('ややそう思う').forEach(b=>b.click());})()`);
+    check((await evaluate(`document.querySelectorAll('input[type=range].is-unset').length`)) === 4, 'アンケート：4項目ともつまみなし（未回答）で始まる');
+    await setSliders([4]);
     await sleep(200);
+    await snap('11b-survey-answered');
     await click('ゲーム');
     await click('送信する →');
     const done = await waitFor(/参加者コード/);
@@ -224,6 +258,8 @@ async function main() {
     check(gameTactics.size === 2 && gameTactics.has('delivery') && gameTactics.has('warning'), 'グループ2：宅配・警告がゲーム、家族・アカウントが資料');
     check(s.materialBlock?.set === 'B' && s.materialBlock.views.length === 3, `資料の表示記録 ${s.materialBlock?.views.length} ページ（組B）`);
     check(s.tlx.length === 2 && s.tlx[0].kind === 'material' && s.tlx[1].kind === 'game', '負荷の評定がブロックごとに2回（資料 → ゲーム）');
+    check(s.tlx[0].mental === 0 && s.tlx[0].frustration === 15 && s.tlx[1].performance === 20, 'スライダーの値がそのまま記録される');
+    check(s.tlx[1].physical === 10, '未回答のつまみの位置（中央）と同じ値を選んでも回答として記録される');
     check(s.survey?.preference === 'game' && s.survey.gameEnjoy === 4, 'アンケートを記録');
     check(['consent', 'preIntro', 'pre', 'block1', 'tlx1', 'block2', 'tlx2', 'postIntro', 'post', 'survey', 'done'].every((k) => typeof s.phaseTimes[k] === 'number'), '各段階の開始時刻を記録');
     check(s.preTest.every((a) => a.reactionTimeMs >= 0 && a.position >= 1), '反応時間と出題位置を記録');

@@ -15,6 +15,7 @@ import { BulletinBody, EvidenceBody, HintBody, Ink, PhoneBody, ReviewBody, SlipB
 import { Entrant, SpeechStack, STEP_MS, TURN_MS, typingMs, WALK_MS, WALK_OUT_MS, type EntrantPhase } from "./Entrant";
 import { InspectOverlay } from "./InspectOverlay";
 import { MemoPanel } from "./MemoPanel";
+import { CounterProps, GlassSticker } from "./BoothDecor";
 import { impulseFrom, isResting, materialOf, releaseVelocity, step, tiltFor, type Sample } from "@/lib/desk/physics";
 import {
   COUNTER_BUTTONS_H,
@@ -112,11 +113,12 @@ const MATERIAL_KIND: Record<DocKey, string> = {
   review: "paper",
 };
 
-/** 練習の3手順（状態から「いま何をすればよいか」を決める） */
+/** 練習の4手順（状態から「いま何をすればよいか」を決める） */
 function practiceStep(s: CaseState, anyOnDesk: boolean): string {
   if (!anyOnDesk) return "① カウンターの書類を、右の机へ引っぱって出そう（タップでも出せる）";
-  if (s.comparisons.length === 0) return "② 赤い「照合」を押し、2つの項目をタップして「一致」か「不一致」を記録しよう";
-  return "③ 右端の「スタンプ」を出し、スタンプをつかんで相談票の上で離す。確信度に丸を付けて窓口へ返そう";
+  if (s.comparisons.length === 0) return "② 画面右上の赤い「? 照合」を押し、2つの項目をタップして「一致」か「不一致」を記録しよう";
+  if (s.memoOpens === 0) return "③ 照合の記録は「照合メモ」にたまる。机の右端の「照合メモ」を開いて見てみよう";
+  return "④ 右端の「スタンプ」を出し、スタンプをつかんで相談票の上で離す。確信度に丸を付けて窓口へ返そう";
 }
 
 // 窓口＋机の画面（1件分）。案件の作業と判定後（反応・指導票・解説メモ）を同じ画面で行う
@@ -813,6 +815,8 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
             glassH={glassH}
             onShown={() => setPortraitShown(true)}
           />
+          {/* ガラスに外向きに貼ったステッカー（内側からは文字が反転して見える）：自分が窓口の中にいる手がかり */}
+          <GlassSticker width={dl} />
           {/* ガラスの反射 */}
           <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/15 via-transparent to-transparent" />
           {/* 手前の層：背景の絵にあるガラスの下枠（受け渡し口）・カウンター・左右の縦枠だけを切り出したもの。
@@ -822,6 +826,8 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
             className="pixelated pointer-events-none absolute inset-0"
             style={{ backgroundImage: `url(${asset("/desk/bg/booth_front.png")})`, backgroundSize: "cover", backgroundPosition: "center" }}
           />
+          {/* 職員側のカウンターの小物（いちばん手前）：自分が窓口の中、相談者がガラスの外にいる手がかり */}
+          <CounterProps width={dl} height={glassH} />
           <SpeechStack lines={lines} max={isCompact(size) ? 1 : 3} />
         </section>
 

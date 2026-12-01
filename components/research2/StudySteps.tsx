@@ -138,6 +138,67 @@ export function BlockIntro({ kind, index, onStart }: { kind: LearnKind; index: n
   );
 }
 
+/**
+ * スライダー式の回答（負荷の評定・アンケート）。
+ * 最初はつまみを出さない（未回答）。真ん中に置いて始めると、動かさずに進んだ人の回答が「中間」として記録され、
+ * 本当に選んだ回答と区別できなくなるため。つまみを動かす・トラックをクリックすると回答が決まる。
+ * トラックのちょうど現在値（未回答時は中央）をクリックすると change が起きないので、ボタンを離した時点でも値を取る。
+ */
+function SliderScale({
+  label,
+  min,
+  max,
+  value,
+  onChange,
+  low,
+  high,
+  marks,
+}: {
+  label: string;
+  min: number;
+  max: number;
+  value: number | null;
+  onChange: (v: number) => void;
+  low?: string;
+  high?: string;
+  /** 目盛りごとの言葉（Likert）。あれば選んだ位置の言葉を強調する */
+  marks?: string[];
+}) {
+  const take = (e: { currentTarget: HTMLInputElement }) => onChange(Number(e.currentTarget.value));
+  return (
+    <div>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={1}
+        value={value ?? Math.round((min + max) / 2)}
+        onChange={take}
+        onPointerUp={take}
+        onKeyUp={take}
+        aria-label={label}
+        aria-valuetext={value === null ? "未回答" : marks ? marks[value - min].replace(/\n/g, "") : String(value)}
+        className={`study-slider w-full ${value === null ? "is-unset" : ""}`}
+      />
+      {marks ? (
+        <div className="mt-1 grid text-center text-xs leading-tight" style={{ gridTemplateColumns: `repeat(${marks.length}, minmax(0, 1fr))` }}>
+          {marks.map((m, i) => (
+            // 言葉は \n の位置でだけ改行する（幅が狭いと「い」だけが3行目に落ちるため、自動の折り返しはしない）
+            <span key={i} className={`whitespace-pre text-[11px] ${value === min + i ? "font-bold text-amber-300" : "text-gray-400"}`}>
+              {m}
+            </span>
+          ))}
+        </div>
+      ) : (
+        <div className="mt-0.5 flex justify-between text-xs text-gray-400">
+          <span>{low}</span>
+          <span>{high}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** NASA-TLX 素点の6項目（0〜20 の21段階）。performance は左が「良い」 */
 const TLX_ITEMS: { key: keyof Omit<TlxRecord, "at" | "block" | "kind" | "set">; label: string; question: string; low: string; high: string }[] = [
   { key: "mental", label: "頭を使う負担", question: "考えたり、見比べたり、覚えたりする必要がどれくらいありましたか", low: "低い", high: "高い" },
@@ -158,7 +219,7 @@ export function TlxForm({ kind, onSubmit }: { kind: LearnKind; onSubmit: (v: Omi
     <Screen>
       <div className="w-full max-w-3xl rounded-2xl bg-gray-900 p-6 text-gray-100 shadow-xl">
         <h1 className="text-xl font-bold">いま終えた「{KIND_LABEL[kind]}」について</h1>
-        <p className="mt-1 text-sm text-gray-400">それぞれ、当てはまる位置を1つクリックしてください（約30秒）。</p>
+        <p className="mt-1 text-sm text-gray-400">それぞれ、当てはまる位置までつまみを動かすか、線の上をクリックしてください（約30秒）。</p>
         <div className="mt-4 space-y-4">
           {TLX_ITEMS.map((it) => (
             <div key={it.key}>
@@ -166,24 +227,16 @@ export function TlxForm({ kind, onSubmit }: { kind: LearnKind; onSubmit: (v: Omi
                 <span className="font-bold">{it.label}</span>
                 <span className="text-gray-400">　{it.question}</span>
               </p>
-              <div className="mt-1 flex items-center gap-2">
-                <span className="w-20 shrink-0 text-right text-xs text-gray-400">{it.low}</span>
-                <div className="flex flex-1" role="radiogroup" aria-label={it.label}>
-                  {Array.from({ length: 21 }, (_, v) => (
-                    <button
-                      key={v}
-                      type="button"
-                      role="radio"
-                      aria-checked={values[it.key] === v}
-                      aria-label={`${v}`}
-                      onClick={() => setValues((o) => ({ ...o, [it.key]: v }))}
-                      className={`h-8 flex-1 border-y border-l border-gray-600 last:border-r ${v === 10 ? "bg-gray-700" : "bg-gray-800"} ${
-                        values[it.key] === v ? "!bg-blue-500" : "hover:bg-gray-600"
-                      }`}
-                    />
-                  ))}
-                </div>
-                <span className="w-20 shrink-0 text-xs text-gray-400">{it.high}</span>
+              <div className="mt-1">
+                <SliderScale
+                  label={it.label}
+                  min={0}
+                  max={20}
+                  value={values[it.key] ?? null}
+                  onChange={(v) => setValues((o) => ({ ...o, [it.key]: v }))}
+                  low={it.low}
+                  high={it.high}
+                />
               </div>
             </div>
           ))}
@@ -198,23 +251,13 @@ export function TlxForm({ kind, onSubmit }: { kind: LearnKind; onSubmit: (v: Omi
   );
 }
 
+const LIKERT_MARKS = ["まったく\nそう思わない", "あまり\nそう思わない", "どちらとも\nいえない", "やや\nそう思う", "とても\nそう思う"];
+
 function Likert({ label, value, onChange }: { label: string; value: number | null; onChange: (v: number) => void }) {
-  const marks = ["まったく\nそう思わない", "あまり\nそう思わない", "どちらとも\nいえない", "やや\nそう思う", "とても\nそう思う"];
   return (
     <div>
-      <p className="text-[15px]">{label}</p>
-      <div className="mt-1 grid grid-cols-5 gap-1.5">
-        {marks.map((m, i) => (
-          <button
-            key={i}
-            type="button"
-            onClick={() => onChange(i + 1)}
-            className={`min-h-12 whitespace-pre-line rounded-lg px-1 text-xs leading-tight ${value === i + 1 ? "bg-blue-600 text-white" : "bg-gray-800 text-gray-300 hover:bg-gray-700"}`}
-          >
-            {m}
-          </button>
-        ))}
-      </div>
+      <p className="mb-1 text-[15px]">{label}</p>
+      <SliderScale label={label} min={1} max={5} value={value} onChange={onChange} marks={LIKERT_MARKS} />
     </div>
   );
 }

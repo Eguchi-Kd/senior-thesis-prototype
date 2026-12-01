@@ -18,8 +18,11 @@ export const WALK_MS = 1000;
 export const WALK_OUT_MS = 900;
 export const TURN_MS = 150;
 export const STEP_MS = 600;
-/** 奥（横に歩く・振り向く位置）にいるときの大きさ。窓口の前（手前）を 1 とする */
-const FAR_SCALE = 0.82;
+/** 奥（横に歩く・振り向く位置）にいるときの大きさと、窓口の前に来たときの大きさ。
+ *  相談者がガラスの外にいると一目で分かるよう、窓口の前でも原寸より小さく（一歩奥に）見せる。
+ *  desk.css の entrant-approach / entrant-retreat の始まりと終わりの値と同じにする */
+const FAR_SCALE = 0.74;
+const NEAR_SCALE = 0.9;
 
 /**
  * 全員共通の歩きアニメ（PixelLab、右向き、黒いシルエットで見せる）。WALK_FRAMES コマを横に並べた1枚の画像。
@@ -62,7 +65,7 @@ export function Entrant({ portraitId, expression, fallback, phase, glassH, onSho
   const fading = phase === "approach" || phase === "retreat";
   // 遠近：奥では小さく、窓口の前では元の大きさ。近づく・下がる間は CSS のアニメーションで3歩に分けて変える
   const depthClass = phase === "approach" ? "entrant-approach" : phase === "retreat" ? "entrant-retreat" : "";
-  const depthScale = phase === "idle" ? 1 : FAR_SCALE;
+  const depthScale = phase === "idle" ? NEAR_SCALE : FAR_SCALE;
   const showWalker = walking && !walkFailed;
   const walkSize = Math.round(size * WALK_SCALE);
   return (
@@ -94,7 +97,13 @@ export function Entrant({ portraitId, expression, fallback, phase, glassH, onSho
             transition: fading ? `filter ${STEP_MS}ms ease-in-out` : "none",
           }}
         >
-          {showWalker ? (
+          {/* 正面の絵と歩き姿は、相談者が出ている間ずっと置いておき、見せる方を不透明度だけで切り替える。
+              切り替えのたびに作り直す（または visibility で隠す）と、画像の読み込み・展開が終わるまでの一瞬
+              シルエットが消えて見えたため。will-change: opacity で、透明な間もあらかじめ描かせておく */}
+          <div className="h-full w-full" style={{ opacity: showWalker ? 0 : 1, willChange: "opacity" }}>
+            <Portrait id={portraitId} expression={expression} fallback={fallback} size={size} bare onShown={onShown} />
+          </div>
+          {!walkFailed && (
             <div
               aria-hidden
               className="walk-sprite pixelated absolute left-1/2"
@@ -107,16 +116,16 @@ export function Entrant({ portraitId, expression, fallback, phase, glassH, onSho
                 backgroundSize: `${WALK_FRAMES * 100}% 100%`,
                 animationDuration: `${WALK_FRAMES * WALK_FRAME_MS}ms`,
                 animationTimingFunction: `steps(${WALK_FRAMES}, jump-none)`,
+                opacity: showWalker ? 1 : 0,
+                willChange: "opacity",
               }}
             />
-          ) : (
-            <Portrait id={portraitId} expression={expression} fallback={fallback} size={size} bare onShown={onShown} />
           )}
         </div>
       </div>
       {/* 歩きアニメの画像が読めるかを確かめる（読めなければ正面の絵で代わりに歩く） */}
       {/* eslint-disable-next-line @next/next/no-img-element -- 読み込み確認だけの見えない画像 */}
-      {showWalker && <img src={asset(WALK_SHEET)} alt="" aria-hidden className="hidden" onError={() => setWalkFailed(true)} />}
+      {!walkFailed && <img src={asset(WALK_SHEET)} alt="" aria-hidden className="hidden" onError={() => setWalkFailed(true)} />}
     </div>
   );
 }
@@ -180,7 +189,8 @@ function Bubble({ text, msPerChar }: { text: string; msPerChar: number }) {
   }, [ready, n, text.length, msPerChar]);
   return (
     <p
-      className="font-pixel min-h-6 rounded-sm bg-[var(--desk-paper)] px-1.5 py-0.5 text-[14px] leading-snug text-[var(--desk-ink)] shadow-[0_0_0_2px_var(--desk-ink)]"
+      // PC（幅 1024px 以上）では文字を約30%大きくする（14px → 18px）
+      className="font-pixel min-h-6 rounded-sm bg-[var(--desk-paper)] px-1.5 py-0.5 text-[14px] leading-snug text-[var(--desk-ink)] shadow-[0_0_0_2px_var(--desk-ink)] lg:min-h-8 lg:px-2 lg:text-[18px]"
       style={{ minWidth: "60%" }}
     >
       {text.slice(0, n)}

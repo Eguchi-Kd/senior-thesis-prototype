@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { asset } from "@/lib/basePath";
 
 export type Expression = "neutral" | "happy" | "upset";
@@ -34,25 +34,7 @@ export function Portrait({ id, expression = "neutral", fallback, size = 64, onSh
   const index = state.key === key ? state.index : 0;
   const src = list[index];
 
-  if (bare) {
-    if (src === undefined) return null;
-    return (
-      // eslint-disable-next-line @next/next/no-img-element -- 静的書き出し＋ピクセル絵なので next/image の最適化は使わない
-      <img
-        key={src}
-        src={src}
-        alt=""
-        aria-hidden
-        width={size}
-        height={size}
-        style={{ width: size, height: size, maxWidth: "none" }}
-        className="pixelated select-none"
-        draggable={false}
-        onLoad={onShown}
-        onError={() => setState({ key, index: index + 1 })}
-      />
-    );
-  }
+  if (bare) return <BarePortrait id={id} expression={expression} size={size} onShown={onShown} />;
 
   return (
     <div
@@ -75,6 +57,54 @@ export function Portrait({ id, expression = "neutral", fallback, size = 64, onSh
           onError={() => setState({ key, index: index + 1 })}
         />
       )}
+    </div>
+  );
+}
+
+const EXPRESSIONS: Expression[] = ["neutral", "happy", "upset"];
+
+/**
+ * 窓口のガラス越しの相談者（枠・背景なし）。表情の3枚を最初から全部重ねて置き、見せる1枚を不透明度だけで切り替える。
+ * 表情が変わるたびに画像要素を作り直すと、読み込み・展開が終わるまでの一瞬キャラクターが消えて見えたため。
+ * will-change: opacity で透明な層もあらかじめ描かせておき、切り替えを重ね方の変更だけにする。
+ * まだ届いていない表情に切り替わったときは、届くまで今の表情を出し続ける。差分が無い表情は通常の顔で代用する。
+ */
+function BarePortrait({ id, expression, size, onShown }: { id: string; expression: Expression; size: number; onShown?: () => void }) {
+  const [loaded, setLoaded] = useState<ReadonlySet<Expression>>(() => new Set());
+  const [failed, setFailed] = useState<ReadonlySet<Expression>>(() => new Set());
+  // いま見せている表情（届いていない表情に切り替わった間は、前の表情のまま）
+  const [visible, setVisible] = useState<Expression>("neutral");
+  const want: Expression = failed.has(expression) ? "neutral" : expression;
+  useEffect(() => {
+    if (loaded.has(want)) setVisible(want);
+  }, [want, loaded]);
+  const shownOnce = useRef(false);
+  if (failed.has("neutral")) return null; // 通常の顔も読めなければ描かない（呼び出し側で代替しない＝従来どおり）
+  const imgStyle = { width: size, height: size, maxWidth: "none", willChange: "opacity" } as const;
+  return (
+    <div className="relative" style={{ width: size, height: size }}>
+      {EXPRESSIONS.filter((e) => !failed.has(e)).map((e) => (
+        // eslint-disable-next-line @next/next/no-img-element -- 静的書き出し＋ピクセル絵なので next/image の最適化は使わない
+        <img
+          key={e}
+          src={candidates(id, e)[0]}
+          alt=""
+          aria-hidden
+          width={size}
+          height={size}
+          style={{ ...imgStyle, opacity: e === visible && loaded.has(e) ? 1 : 0 }}
+          className="pixelated absolute inset-0 select-none"
+          draggable={false}
+          onLoad={() => {
+            setLoaded((prev) => new Set(prev).add(e));
+            if (!shownOnce.current) {
+              shownOnce.current = true;
+              onShown?.();
+            }
+          }}
+          onError={() => setFailed((prev) => new Set(prev).add(e))}
+        />
+      ))}
     </div>
   );
 }
