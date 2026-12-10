@@ -9,6 +9,10 @@
 //      事後8問 → アンケート → 終了画面に参加者コード
 //      保存される状態：事前・事後8問ずつ、同じテンプレートの双子が事前と事後で逆、学習条件の付与、資料の表示記録、負荷2回、アンケート
 //   B. 遅延テスト：A のコードを入力 → 練習1問 → 8問 → 答え合わせ8問。出題された表層が事前と同じ
+//   C. グループの自動割付（本番の URL /study/?g=1。fixed がないので g は使わない）：同意画面にグループ番号が出ない →
+//      同意すると割り付けられる。ここでは Firestore を遮断しているので、カウンタに届かずランダムな割付（fallback）で先へ進む。
+//      再読み込みしても割り付け直さない。カウンタで来た順に割り付けられることは、ルールを反映した後に実際の Firestore で確かめる
+//   ※ A はグループを URL で指定する試験用の入り方（?g=2&fixed=1）で通す
 // 終了コード：不整合があれば 1。
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
@@ -136,8 +140,8 @@ async function main() {
       }
     };
 
-    console.log('A. /study?g=2（資料 → ゲーム）');
-    await open(base + 'study/?g=2&debug=1');
+    console.log('A. /study?g=2&fixed=1（資料 → ゲーム）');
+    await open(base + 'study/?g=2&fixed=1&debug=1');
     await waitFor(/研究への参加の確認/);
     check(/実験者確認：グループ 2/.test(await text()), '同意画面にグループ番号が出る');
     await snap('01-consent');
@@ -293,7 +297,8 @@ async function main() {
     check(s.tlx[0].mental === 0 && s.tlx[0].frustration === 15 && s.tlx[1].performance === 20, 'スライダーの値がそのまま記録される');
     check(s.tlx[1].physical === 10, '未回答のつまみの位置（中央）と同じ値を選んでも回答として記録される');
     check(s.survey?.preference === 'game' && s.survey.gameEnjoy === 4, 'アンケートを記録');
-    check(s.playStyle === null && s.contentVersion === 'study2-v1-8q' && s.schemaVersion === 2, 'ゲームを飛ばしたのでタイプ診断は null、版は study2-v1-8q・保存形式 2');
+    check(s.playStyle === null && s.contentVersion === 'study2-v1-8q' && s.schemaVersion === 3, 'ゲームを飛ばしたのでタイプ診断は null、版は study2-v1-8q・保存形式 3');
+    check(s.assignMethod === 'manual' && s.assignSlot === null && s.group === 2, 'URL で指定したグループは assignMethod: manual で記録');
     // タイプ診断の表示：保存された状態に診断結果を入れて再読み込み → 研修修了に出る。正誤は出さない
     await evaluate(`(()=>{const k='scamDetective.study2';const o=JSON.parse(sessionStorage.getItem(k));o.state.playStyle={id:'carefulChecker',cases:2,avgComparisons:3,medianRtMs:150000,meanConfidence:4.5,sure:true};sessionStorage.setItem(k,JSON.stringify(o));})()`);
     await send('Page.reload');
@@ -323,6 +328,31 @@ async function main() {
     check(d.answers.length === 8, `遅延 ${d.answers.length} 問を記録`);
     check(d.answers.every((a) => pre[a.twinId] === a.questionId), '遅延の表層が事前と同じ');
     check(d.answers.every((a, i) => a.condition === s.preTest.find((p) => p.twinId === a.twinId).condition), '遅延の学習条件が本実験と同じ');
+
+    console.log('C. /study/?g=1（自動割付・通信なし）');
+    await evaluate('sessionStorage.clear()');
+    await open(base + 'study/?g=1&debug=1');
+    const consentAuto = await waitFor(/研究への参加の確認/);
+    check(!/実験者確認：グループ/.test(consentAuto), '自動割付：同意画面にグループ番号が出ない');
+    const before = await state('scamDetective.study2');
+    check(!before?.participantCode && before?.group === null, '自動割付：同意の前はグループ・参加者コードがない');
+    await evaluate(`document.querySelector('input[type=checkbox]').click()`);
+    await sleep(200);
+    const t0 = Date.now();
+    await click('同意して始める →');
+    await waitFor(/全部で8問/, 20000);
+    const waited = Date.now() - t0;
+    const auto = await state('scamDetective.study2');
+    check([1, 2, 3, 4].includes(auto.group) && auto.participantCode[0] === String(auto.group), `自動割付：グループ ${auto.group}・参加者コード ${auto.participantCode}（先頭がグループ番号）`);
+    check(auto.assignMethod === 'fallback' && auto.assignSlot === null && typeof auto.assignedAt === 'number', `自動割付：カウンタに届かないのでランダム（${auto.assignMethod}）。待ち時間 ${waited}ms`);
+    check(waited < 9000, `自動割付：通信できなくても待ち時間は約5秒以内（${waited}ms）`);
+    check(auto.consent.agreed && Object.keys(auto.twinAssignment).length > 0, '自動割付：同意と双子の割付が記録される');
+    await send('Page.reload');
+    await sleep(2000);
+    await send('Page.bringToFront');
+    await waitFor(/全部で8問/);
+    const again = await state('scamDetective.study2');
+    check(again.participantCode === auto.participantCode && again.group === auto.group, '自動割付：再読み込みしても割り付け直さない');
 
     check(errors.length === 0, `ページの未処理例外 ${errors.length} 件${errors.length ? '：' + errors[0] : ''}`);
   } catch (e) {

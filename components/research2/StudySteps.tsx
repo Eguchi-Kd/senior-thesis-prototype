@@ -51,13 +51,17 @@ function StoryNote({ line }: { line: StoryLine }) {
   );
 }
 
-/** 同意（説明書は事前に配布。画面では確認だけ） */
-export function ConsentStep({ group, onAgree }: { group: number; onAgree: () => void }) {
+/**
+ * 同意（説明書は事前に配布。画面では確認だけ）。
+ * group は URL で指定したとき（試験用）だけ表示する。自動割付では同意を押したときにグループが決まるので、決まるまでボタンを止めて待つ
+ */
+export function ConsentStep({ group, onAgree }: { group: number | null; onAgree: () => void | Promise<void> }) {
   const [checked, setChecked] = useState(false);
+  const [busy, setBusy] = useState(false);
   return (
     <Screen>
       <div className={panel}>
-        <p className="mb-3 text-right text-xs text-gray-500">実験者確認：グループ {group}</p>
+        {group !== null && <p className="mb-3 text-right text-xs text-gray-500">実験者確認：グループ {group}</p>}
         <h1 className="text-2xl font-bold">研究への参加の確認</h1>
         <p className="mt-1 text-sm text-amber-300">【試行版の仮の文面】倫理審査で承認された文面に差し替えてから本実験に使う</p>
         <ul className="mt-4 list-disc space-y-1.5 pl-6 text-[16px] leading-relaxed text-gray-200">
@@ -71,8 +75,20 @@ export function ConsentStep({ group, onAgree }: { group: number; onAgree: () => 
           上記を確認し、参加に同意します
         </label>
         <div className="mt-6 text-right">
-          <button type="button" disabled={!checked} onClick={onAgree} className={primary}>
-            同意して始める →
+          <button
+            type="button"
+            disabled={!checked || busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await onAgree();
+              } finally {
+                setBusy(false);
+              }
+            }}
+            className={primary}
+          >
+            {busy ? "準備しています…" : "同意して始める →"}
           </button>
         </div>
       </div>

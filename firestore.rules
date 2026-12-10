@@ -24,6 +24,18 @@ service cloud.firestore {
       allow read, delete: if false;
     }
 
+    // 研究2のグループの自動割付（lib/research2/groupAssign.ts）。来た順に 1→2→3→4→… と割り付けるカウンタ。
+    // counter＝本番、counterTest＝テスト実行。値を読むことと、n をちょうど1増やすことだけを許可する
+    // （外からリセット・書き換えはできない。本実験の直前の 0 への戻しは Firebase のコンソールで行う）。
+    match /study2Assign/{counterId} {
+      function isCounter() { return counterId in ['counter', 'counterTest']; }
+      function onlyN() { return request.resource.data.keys().hasOnly(['n']); }
+      allow get: if isCounter();
+      allow create: if isCounter() && onlyN() && request.resource.data.n == 1;
+      allow update: if isCounter() && onlyN() && request.resource.data.n == resource.data.n + 1;
+      allow list, delete: if false;
+    }
+
     // 他プレイヤー比較用の匿名集計（人数カウントのみ）。
     // 誰でも読めるが、1人分の加算＝「n と、本編・事後・タイプの区分を1つずつ」を+1する更新だけを許可する。
     match /stats/{statId} {

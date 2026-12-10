@@ -4,17 +4,19 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { RatingQuizRunner, type RatingQuizResult } from "@/components/ui/RatingQuizRunner";
 import { StudyGameBlock } from "@/components/research2/StudyGameBlock";
 import { StudyMaterial } from "@/components/research2/StudyMaterial";
-import { BlockIntro, ConsentStep, DoneScreen, Screen, SurveyForm, TestIntro, TlxForm } from "@/components/research2/StudySteps";
+import { BlockIntro, ConsentStep, DoneScreen, SurveyForm, TestIntro, TlxForm } from "@/components/research2/StudySteps";
 import { BASE_PATH } from "@/lib/basePath";
 import { buildTestItems } from "@/lib/research2/assignment";
 import { isGroup, type Group } from "@/lib/research2/design";
+import { assignGroup } from "@/lib/research2/groupAssign";
 import { saveStudy2 } from "@/lib/research2/logger";
 import { TEST_FRAME } from "@/lib/research2/story";
 import { useDeskStore } from "@/store/deskStore";
 import { currentBlock, toStudy2Payload, useStudy2Store, type GameBlockRecord } from "@/store/study2Store";
 
 interface Query {
-  group: Group | null;
+  /** `?g=1〜4&fixed=1`：グループを URL で指定する（試験用）。fixed がなければ g は無視して自動で割り付ける */
+  manualGroup: Group | null;
   /** `?debug=1`：段階を飛ばすボタンと保存内容の表示 */
   debug: boolean;
   /** `?test=1`：テスト実行（同意前でも保存し、testRun: true を付ける） */
@@ -23,6 +25,7 @@ interface Query {
 
 /**
  * 研究2の本実験の流れ（docs/研究2_テスト組み込み計画_試行版.md §1）。
+ * グループは同意したときに来た順で自動に割り付ける（lib/research2/groupAssign.ts）。本番の URL は /study/?g=1 だが、g は fixed=1 がなければ使わない。
  * 同意 → 事前テスト → 学習ブロック1 → 負荷 → 学習ブロック2 → 負荷 → 事後テスト → アンケート → 終了。
  * 状態は store/study2Store.ts（sessionStorage）。再読み込みで続きから再開する。
  */
@@ -31,26 +34,22 @@ export default function StudyClient() {
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
     const g = Number(p.get("g"));
-    setQuery({ group: isGroup(g) ? g : null, debug: p.get("debug") === "1", testRun: p.get("test") === "1" });
+    const fixed = p.get("fixed") === "1";
+    setQuery({ manualGroup: fixed && isGroup(g) ? g : null, debug: p.get("debug") === "1", testRun: p.get("test") === "1" });
   }, []);
 
   if (!query) return null;
-  if (query.group === null) {
-    return (
-      <Screen>
-        <p className="text-lg text-gray-200">URL にグループ番号（?g=1〜4）がありません。実験者に声をかけてください。</p>
-      </Screen>
-    );
-  }
-  return <Flow group={query.group} debug={query.debug} testRun={query.testRun} />;
+  return <Flow manualGroup={query.manualGroup} debug={query.debug} testRun={query.testRun} />;
 }
 
-function Flow({ group, debug, testRun }: { group: Group; debug: boolean; testRun: boolean }) {
+function Flow({ manualGroup, debug, testRun }: { manualGroup: Group | null; debug: boolean; testRun: boolean }) {
   const s = useStudy2Store();
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    useStudy2Store.getState().init(group, testRun);
-  }, [group, testRun]);
+    useStudy2Store.getState().init(manualGroup, testRun);
+    setReady(true);
+  }, [manualGroup, testRun]);
 
   // 段階が変わるたびに保存する（途中離脱でも部分データが残る）
   useEffect(() => {
@@ -71,7 +70,25 @@ function Flow({ group, debug, testRun }: { group: Group; debug: boolean; testRun
     return () => document.removeEventListener("visibilitychange", onChange);
   }, []);
 
-  if (s.group !== group || !s.participantCode) return null;
+  if (!ready) return null;
+  // 同意の前はまだグループがない（自動割付）。同意を押したときにカウンタから割り付ける
+  if (!s.participantCode) {
+    return (
+      <>
+        {debug && <DebugPanel />}
+        <ConsentStep
+          group={null}
+          onAgree={async () => {
+            // テスト実行・確認用の実行は別のカウンタを使い、本番の割付に影響させない
+            const a = await assignGroup(testRun || debug);
+            const st = useStudy2Store.getState();
+            st.applyAssignment(a);
+            st.agree();
+          }}
+        />
+      </>
+    );
+  }
   return (
     <>
       {debug && <DebugPanel />}
@@ -109,7 +126,7 @@ function PhaseScreen() {
   const [introDone, setIntroDone] = useState<number | null>(null);
   switch (s.phase) {
     case "consent":
-      return <ConsentStep group={s.group ?? 0} onAgree={s.agree} />;
+      return <ConsentStep group={s.assignMethod === "manual" ? s.group : null} onAgree={s.agree} />;
     case "preIntro":
       return <TestIntro phase="pre" withPractice onStart={advance} />;
     case "pre":
@@ -174,7 +191,8 @@ function DebugPanel() {
   return (
     <div className="fixed right-2 bottom-2 z-[100] flex flex-wrap items-center gap-1.5 rounded-lg bg-black/80 p-2 text-xs text-gray-100">
       <span>
-        {s.participantCode}・g{s.group}・{s.phase}
+        {s.participantCode || "未割付"}・g{s.group ?? "-"}
+        {s.assignMethod ? `（${s.assignMethod}${s.assignSlot !== null ? ` #${s.assignSlot}` : ""}）` : ""}・{s.phase}
         {s.phase === "block" || s.phase === "tlx" ? s.blockIndex + 1 : ""}
         {s.testRun ? "・test" : ""}
       </span>

@@ -7,6 +7,8 @@
 //   5. 参加者コードの先頭がグループ番号で、parseParticipantCode で読み戻せる。各グループの学習条件が 2手口ずつ
 //   6. ゲームの日割り：通常の /desk は今までどおり（6件・3日・ルールは日ごとに1つずつ追加）、
 //      研究モードは組ごとに 練習＋2件＝1日、ルールは3つとも最初から
+//   7. グループの自動割付：番号 0,1,2,3,4… が 1,2,3,4,1… になり、何人来ても各グループの人数の差が1以内。
+//      カウンタに届かないときのランダムな割付も 1〜4 の範囲
 // 使い方：node scripts/check_study2_assignment.cjs   （Node 22.6 以降。TypeScript を型消去でそのまま読み込む）
 // 終了コード：不整合があれば 1。
 
@@ -150,6 +152,19 @@ async function main() {
   check(ps.diagnosePlayStyle([log(0, 3, 1000, 3, true)]) === null, "タイプ診断：練習だけなら null");
   const removed = ps.diagnosePlayStyle([{ ...log(1, 0, fast, 3, true), comparisons: [{ removed: true }, { removed: true }, { removed: true }] }]);
   check(removed.avgComparisons === 0, "タイプ診断：トレイから外した照合は数えない");
+
+  // 7. グループの自動割付（来た順）
+  const firstEight = Array.from({ length: 8 }, (_, i) => d.groupForSlot(i)).join("");
+  check(firstEight === "12341234", `自動割付：番号 0〜7 → グループ ${firstEight}`);
+  let worstGap = 0;
+  for (let n = 1; n <= 200; n++) {
+    const counts = [0, 0, 0, 0];
+    for (let i = 0; i < n; i++) counts[d.groupForSlot(i) - 1]++;
+    worstGap = Math.max(worstGap, Math.max(...counts) - Math.min(...counts));
+  }
+  check(worstGap <= 1, `自動割付：1〜200人のどの人数でも、グループの人数の差が1以内（最大 ${worstGap}）`);
+  const randoms = Array.from({ length: 2000 }, () => d.randomGroup());
+  check(randoms.every((g) => d.isGroup(g)) && [1, 2, 3, 4].every((g) => randoms.includes(g)), "自動割付：ランダムな割付は 1〜4 だけで、4つとも出る");
 
   if (failures.length > 0) {
     console.error(`不整合 ${failures.length} 件（先頭10件）：`);

@@ -32,6 +32,16 @@ export function isGroup(n: number): n is Group {
   return n === 1 || n === 2 || n === 3 || n === 4;
 }
 
+/** 自動割付の番号（0 始まり）→ グループ。来た順に 1 → 2 → 3 → 4 → 1 …（lib/research2/groupAssign.ts） */
+export function groupForSlot(slot: number): Group {
+  return ((((slot % 4) + 4) % 4) + 1) as Group;
+}
+
+/** ランダムなグループ（自動割付のカウンタに届かないとき） */
+export function randomGroup(random: () => number = Math.random): Group {
+  return (Math.floor(random() * 4) + 1) as Group;
+}
+
 /** 学習ブロックの順番（1つ目・2つ目） */
 export function blocksFor(group: Group): { kind: LearnKind; set: SetId }[] {
   const g = GROUPS[group];

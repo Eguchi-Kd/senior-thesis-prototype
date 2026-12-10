@@ -3,6 +3,7 @@ import { persist, createJSONStorage, type StateStorage } from "zustand/middlewar
 import type { RatingQuizResult } from "@/components/ui/RatingQuizRunner";
 import { blocksFor, conditionForTactic, type Group, type LearnKind, type SetId, type TestPhase } from "@/lib/research2/design";
 import { generateParticipantCode, twinAssignment, twinSideFor } from "@/lib/research2/assignment";
+import type { AssignMethod, GroupAssignment } from "@/lib/research2/groupAssign";
 import { STUDY2_CONTENT_VERSION, STUDY2_SCHEMA_VERSION } from "@/lib/research2/version";
 import type { Tactic } from "@/lib/research2/types";
 import type { CaseLog } from "@/lib/desk/types";
@@ -77,6 +78,11 @@ export interface Study2State {
   sessionId: string;
   participantCode: string;
   group: Group | null;
+  /** カウンタから受け取った番号（0 始まり。lib/research2/groupAssign.ts）。カウンタを使わなかったときは null */
+  assignSlot: number | null;
+  /** グループの決め方：counter＝来た順、fallback＝通信できずランダム、manual＝URL で指定（試験用） */
+  assignMethod: AssignMethod | null;
+  assignedAt: number | null;
   testRun: boolean;
   contentVersion: string;
   schemaVersion: number;
@@ -109,8 +115,13 @@ export interface Study2State {
   playStyle: PlayStyleResult | null;
 
   markFirstSaved: () => void;
-  /** URL のグループ番号で始める（既に同じグループで始めていれば何もしない＝再開） */
-  init: (group: Group, testRun: boolean) => void;
+  /**
+   * 始める。manualGroup が null なら自動割付（同意のときに applyAssignment で決める）。
+   * 番号があれば URL で指定したグループで始める（試験用）。どちらも既に始めていれば何もしない＝再開
+   */
+  init: (manualGroup: Group | null, testRun: boolean) => void;
+  /** 自動割付の結果を反映し、参加者コードと双子の割付を作る（既に割り付けていれば何もしない） */
+  applyAssignment: (a: GroupAssignment) => void;
   agree: () => void;
   /** 次の段階へ進む（block→tlx→次の block…の順番はここで決める） */
   advance: () => void;
@@ -137,6 +148,9 @@ const initialState = () => ({
   sessionId: generateSessionId(),
   participantCode: "",
   group: null as Group | null,
+  assignSlot: null as number | null,
+  assignMethod: null as AssignMethod | null,
+  assignedAt: null as number | null,
   testRun: false,
   contentVersion: STUDY2_CONTENT_VERSION,
   schemaVersion: STUDY2_SCHEMA_VERSION,
@@ -235,20 +249,44 @@ export const useStudy2Store = create<Study2State>()(
     (set, get) => ({
       ...initialState(),
 
-      init: (group, testRun) => {
+      init: (manualGroup, testRun) => {
         const s = get();
-        if (s.group === group && s.participantCode) return;
-        const code = generateParticipantCode(group);
         const now = Date.now();
+        if (manualGroup === null) {
+          // 自動割付で割り付け済みなら再開。同意前（未割付）で待っている状態もそのまま使う
+          if (s.participantCode && (s.assignMethod === "counter" || s.assignMethod === "fallback")) return;
+          if (!s.participantCode && s.group === null && s.device !== null && s.testRun === testRun) return;
+          set({ ...initialState(), testRun, startedAt: now, device: readDevice(), phaseTimes: { consent: now } });
+          return;
+        }
+        // URL で指定（試験用）。assignMethod が null なのは、この仕組みを入れる前に始めた記録
+        if (s.group === manualGroup && s.participantCode && (s.assignMethod === "manual" || s.assignMethod === null)) return;
+        const code = generateParticipantCode(manualGroup);
         set({
           ...initialState(),
-          group,
+          group: manualGroup,
+          assignMethod: "manual",
+          assignedAt: now,
           testRun,
           participantCode: code,
           twinAssignment: twinAssignment(code),
           startedAt: now,
           device: readDevice(),
           phaseTimes: { consent: now },
+        });
+      },
+
+      applyAssignment: (a) => {
+        const s = get();
+        if (s.participantCode) return;
+        const code = generateParticipantCode(a.group);
+        set({
+          group: a.group,
+          assignSlot: a.slot,
+          assignMethod: a.method,
+          assignedAt: a.at,
+          participantCode: code,
+          twinAssignment: twinAssignment(code),
         });
       },
 
@@ -341,6 +379,9 @@ export function toStudy2Payload(s: Study2State) {
     sessionId: s.sessionId,
     participantCode: s.participantCode,
     group: s.group,
+    assignSlot: s.assignSlot,
+    assignMethod: s.assignMethod,
+    assignedAt: s.assignedAt,
     testRun: s.testRun,
     contentVersion: s.contentVersion,
     schemaVersion: s.schemaVersion,
