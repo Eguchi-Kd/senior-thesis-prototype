@@ -5,7 +5,7 @@ import { BoothScreen } from "@/components/desk/booth/BoothScreen";
 import { scenarioForCase } from "@/lib/desk/days";
 import { toCase } from "@/lib/desk/scenarioAdapter";
 import { INTERLUDE, SPEAKER_NAME } from "@/lib/desk/story";
-import type { CaseLog } from "@/lib/desk/types";
+import type { Case, CaseLog } from "@/lib/desk/types";
 
 // 窓口の1件。先輩の一言（あれば）は、相談者を呼ぶ前の吹き出しに出す。
 // 判定後からの再開（resumeLog）は最初に描いたときだけ見る（通常の判定で後から値が入っても作り直さない）
@@ -21,9 +21,15 @@ export function BoothCase(props: {
   nextLabel: string;
   onDecided: (log: CaseLog) => void;
   onNext: (reviewViewMs: number | null) => void;
+  /** 研究2：解説メモの文面を差し替える（研究2だけの短い要点。/desk では使わない） */
+  transformCase?: (c: Case) => Case;
 }) {
   const [resumeLog] = useState(props.resumeLog);
-  const caseData = useMemo(() => toCase(scenarioForCase(props.scenarioId)), [props.scenarioId]);
+  const { transformCase } = props;
+  const caseData = useMemo(() => {
+    const c = toCase(scenarioForCase(props.scenarioId));
+    return transformCase ? transformCase(c) : c;
+  }, [props.scenarioId, transformCase]);
   const line = INTERLUDE[`${props.day}-${props.indexInDay}`]?.[0];
   return (
     <BoothScreen

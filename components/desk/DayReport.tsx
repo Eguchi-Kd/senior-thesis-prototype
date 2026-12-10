@@ -20,12 +20,14 @@ interface Props {
   onNext: () => void;
   /** 最終日のボタンの文言（研究モードでは研究の流れへ戻る） */
   lastLabel?: string;
+  /** 研究2：手口カードの「覚えておくこと」を差し替える（/desk では使わない） */
+  learningPointFor?: (scenarioId: number, original: string) => string;
 }
 
 const LINE_MS = 420;
 
 // 終業：黒地に1行ずつ打たれる日次レポート（判定数・見逃し・止めすぎ・信頼度）→ 主任の講評 → 今日の手口カード
-export function DayReport({ day, logs, trust, newCards, isLastDay, onNext, lastLabel = "研修の結果へ →" }: Props) {
+export function DayReport({ day, logs, trust, newCards, isLastDay, onNext, lastLabel = "研修の結果へ →", learningPointFor }: Props) {
   const correct = logs.filter((l) => l.correct).length;
   const misses = logs.filter((l) => l.outcome === "miss").length;
   const falseAlarms = logs.filter((l) => l.outcome === "fa").length;
@@ -99,7 +101,7 @@ export function DayReport({ day, logs, trust, newCards, isLastDay, onNext, lastL
             <div className="flex flex-col gap-2">
               {newCards.map((id, i) => {
                 const sc = scenarioForCase(id);
-                return <TacticCard key={id} title={sc.title} learningPoint={sc.learningPoint} emoji={sc.cardEmoji} delay={0.15 * i} />;
+                return <TacticCard key={id} title={sc.title} learningPoint={learningPointFor ? learningPointFor(id, sc.learningPoint) : sc.learningPoint} emoji={sc.cardEmoji} delay={0.15 * i} />;
               })}
             </div>
           )

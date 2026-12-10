@@ -185,9 +185,14 @@ async function main() {
     await waitFor(/事例 1/);
     const m1 = await text();
     check(/家族|兄/.test(m1) && /答え：/.test(m1), '資料の事例1（組B：S2）に証拠と答えが出る');
+    // 事例ページはゲームの解説メモと同じ形：判定に関係しない資料と詳しい解説は閉じておく
+    check(!/やることメモ|星降る港/.test(m1) && /見比べる資料/.test(m1) && /覚えておくこと/.test(m1), '資料：判定に関係しない資料は最初は見せない（要点と覚えておくことは見せる）');
+    check(/詳しい解説を読む/.test(m1) && !/オレオレ/.test(m1) && (await evaluate(`[...document.querySelectorAll('details')].every((d) => !d.open)`)), '資料：詳しい解説・そのほかの資料は閉じている');
+    check(/登録済みの番号にかけ直して確かめる。/.test(m1) && !/決まり文句/.test(m1), '資料：要点・覚えておくことは研究2の短い文面（lib/research2/conciseText.ts）');
     await snap('05-material-case1');
-    // 「下にスクロール」：最初は出る → いちばん下まで見る → 上へ戻っても出ない
-    check(await hint(), '資料：長いページでは「下にスクロール」が出る');
+    // 「下にスクロール」：画面に収まらないときだけ出る → いちばん下まで見る → 上へ戻っても出ない
+    const tall = await evaluate('document.documentElement.scrollHeight > window.innerHeight + 40');
+    check(!tall || (await hint()), `資料：長いページなら「下にスクロール」が出る（スクロールが必要：${tall}）`);
     await evaluate('window.scrollTo(0, document.documentElement.scrollHeight)');
     await sleep(600);
     await evaluate('window.scrollTo(0, 0)');
@@ -196,7 +201,8 @@ async function main() {
     await click('次のページ →');
     await waitFor(/事例 2/);
     await sleep(600);
-    check(await hint(), '資料：次のページでは改めて「下にスクロール」が出る');
+    const tall2 = await evaluate('document.documentElement.scrollHeight > window.innerHeight + 40');
+    check(!tall2 || (await hint()), `資料：次のページでも、長ければ改めて「下にスクロール」が出る（スクロールが必要：${tall2}）`);
     await snap('06-material-case2');
     await click('読み終えた →');
     await waitFor(/いま終えた「資料を読む学習」について/);
@@ -299,7 +305,7 @@ async function main() {
     check(s.tlx[0].mental === 0 && s.tlx[0].frustration === 15 && s.tlx[1].performance === 20, 'スライダーの値がそのまま記録される');
     check(s.tlx[1].physical === 10, '未回答のつまみの位置（中央）と同じ値を選んでも回答として記録される');
     check(s.survey?.preference === 'game' && s.survey.gameEnjoy === 4, 'アンケートを記録');
-    check(s.playStyle === null && s.contentVersion === 'study2-v1-8q' && s.schemaVersion === 3, 'ゲームを飛ばしたのでタイプ診断は null、版は study2-v1-8q・保存形式 3');
+    check(s.playStyle === null && s.contentVersion === 'study2-v2-8q' && s.schemaVersion === 3, 'ゲームを飛ばしたのでタイプ診断は null、版は study2-v2-8q・保存形式 3');
     check(s.assignMethod === 'manual' && s.assignSlot === null && s.group === 2, 'URL で指定したグループは assignMethod: manual で記録');
     // タイプ診断の表示：保存された状態に診断結果を入れて再読み込み → 研修修了に出る。正誤は出さない
     await evaluate(`(()=>{const k='scamDetective.study2';const o=JSON.parse(sessionStorage.getItem(k));o.state.playStyle={id:'carefulChecker',cases:2,avgComparisons:3,medianRtMs:150000,meanConfidence:4.5,sure:true};sessionStorage.setItem(k,JSON.stringify(o));})()`);

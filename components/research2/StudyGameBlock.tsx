@@ -7,6 +7,7 @@ import { IntroScreen } from "@/components/desk/IntroScreen";
 import { MorningScreen } from "@/components/desk/MorningScreen";
 import { INTRO_STUDY } from "@/lib/desk/story";
 import { playSound, preloadSounds, stopSound } from "@/lib/desk/sfx";
+import { study2LearningPoint, withStudy2Text } from "@/lib/research2/conciseText";
 import { SETS, type SetId } from "@/lib/research2/design";
 import { currentDayPlan, currentOrder, currentScenarioId, useDeskStore } from "@/store/deskStore";
 import type { GameBlockRecord } from "@/store/study2Store";
@@ -86,6 +87,7 @@ export function StudyGameBlock({ set, started, onStarted, onDone }: Props) {
           cards={s.cards}
           resumeLog={s.phase === "feedback" ? s.lastLog : null}
           nextLabel={isPractice ? "本番の1件目へ" : isLast ? "今日の報告へ" : "次の方どうぞ"}
+          transformCase={withStudy2Text}
           onDecided={s.recordCase}
           onNext={(ms) => {
             s.annotateLastLog({ reviewViewMs: ms });
@@ -98,7 +100,7 @@ export function StudyGameBlock({ set, started, onStarted, onDone }: Props) {
       if (!plan) return null;
       const dayLogs = s.logs.filter((l) => l.day === plan.day && l.scenarioId !== 0);
       const newCards = dayLogs.filter((l) => l.correct).map((l) => l.scenarioId);
-      return <DayReport day={plan.day} logs={dayLogs} trust={s.trust} newCards={newCards} isLastDay onNext={s.nextDay} lastLabel="次へ進む →" />;
+      return <DayReport day={plan.day} logs={dayLogs} trust={s.trust} newCards={newCards} isLastDay onNext={s.nextDay} lastLabel="次へ進む →" learningPointFor={study2LearningPoint} />;
     }
     default:
       return null;
