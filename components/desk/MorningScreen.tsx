@@ -60,7 +60,8 @@ export function MorningScreen({ plan, trust, onOpen }: Props) {
         <p className="font-pixel text-center text-base text-[var(--desk-paper-shade)]">
           信頼度 <span className="text-2xl font-bold text-[var(--desk-paper)]">{trust}</span>
         </p>
-        <SoundToggle />
+        {/* 研究2（研究モード）では出さない：効果音の素材がまだ無く（public/desk/sfx が空）、押しても何も変わらないため */}
+        {!plan.allRules && <SoundToggle />}
         <motion.button
           type="button"
           onClick={onOpen}

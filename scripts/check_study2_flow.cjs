@@ -238,6 +238,7 @@ async function main() {
     const morning = await text();
     check(/今日の確認ルール/.test(morning) && !/本日から追加/.test(morning) && !/研修 1 日目/.test(morning), '朝の掲示：ルール3つを「今日の確認ルール」として表示');
     check((morning.match(/見比べる|可能性が高い/g) || []).length >= 3, '朝の掲示：ルールが3つとも出ている');
+    check(!/音：/.test(morning), '朝の掲示：音のオン・オフを出さない');
     await snap('09-game-morning');
     await click('窓口を開ける →');
     await sleep(2500);
@@ -313,7 +314,7 @@ async function main() {
     check(s.tlx[0].mental === 0 && s.tlx[0].frustration === 15 && s.tlx[1].performance === 20, 'スライダーの値がそのまま記録される');
     check(s.tlx[1].physical === 10, '未回答のつまみの位置（中央）と同じ値を選んでも回答として記録される');
     check(s.survey?.preference === 'game' && s.survey.gameEnjoy === 4, 'アンケートを記録');
-    check(s.playStyle === null && s.contentVersion === 'study2-v6-8q' && s.schemaVersion === 3, 'ゲームを飛ばしたのでタイプ診断は null、版は study2-v6-8q・保存形式 3');
+    check(s.playStyle === null && s.contentVersion === 'study2-v7-8q' && s.schemaVersion === 3, 'ゲームを飛ばしたのでタイプ診断は null、版は study2-v7-8q・保存形式 3');
     check(s.assignMethod === 'manual' && s.assignSlot === null && s.group === 2, 'URL で指定したグループは assignMethod: manual で記録');
     // タイプ診断の表示：保存された状態に診断結果を入れて再読み込み → 研修修了に出る。正誤は出さない
     await evaluate(`(()=>{const k='scamDetective.study2';const o=JSON.parse(sessionStorage.getItem(k));o.state.playStyle={id:'carefulChecker',cases:2,avgComparisons:3,medianRtMs:150000,meanConfidence:4.5,sure:true};sessionStorage.setItem(k,JSON.stringify(o));})()`);
