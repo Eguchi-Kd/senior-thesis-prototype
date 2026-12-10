@@ -305,7 +305,7 @@ async function main() {
     check(s.tlx[0].mental === 0 && s.tlx[0].frustration === 15 && s.tlx[1].performance === 20, 'スライダーの値がそのまま記録される');
     check(s.tlx[1].physical === 10, '未回答のつまみの位置（中央）と同じ値を選んでも回答として記録される');
     check(s.survey?.preference === 'game' && s.survey.gameEnjoy === 4, 'アンケートを記録');
-    check(s.playStyle === null && s.contentVersion === 'study2-v2-8q' && s.schemaVersion === 3, 'ゲームを飛ばしたのでタイプ診断は null、版は study2-v2-8q・保存形式 3');
+    check(s.playStyle === null && s.contentVersion === 'study2-v3-8q' && s.schemaVersion === 3, 'ゲームを飛ばしたのでタイプ診断は null、版は study2-v3-8q・保存形式 3');
     check(s.assignMethod === 'manual' && s.assignSlot === null && s.group === 2, 'URL で指定したグループは assignMethod: manual で記録');
     // タイプ診断の表示：保存された状態に診断結果を入れて再読み込み → 研修修了に出る。正誤は出さない
     await evaluate(`(()=>{const k='scamDetective.study2';const o=JSON.parse(sessionStorage.getItem(k));o.state.playStyle={id:'carefulChecker',cases:2,avgComparisons:3,medianRtMs:150000,meanConfidence:4.5,sure:true};sessionStorage.setItem(k,JSON.stringify(o));})()`);
