@@ -66,7 +66,7 @@ export function ConsentStep({ group, onAgree }: { group: number | null; onAgree:
         <ul className="mt-4 list-disc space-y-1.5 pl-6 text-[16px] leading-relaxed text-gray-200">
           <li>研究の目的と内容について、説明を受けました。</li>
           <li>所要時間は約15分です。</li>
-          <li>参加は自由です。参加しなくても、途中でやめても、不利益はなく、講義の成績にも一切関係しません。</li>
+          <li>参加は自由です。参加しなくても、途中でやめても、不利益はありません。</li>
           <li>回答は名前と結び付けずに保存し、研究の目的にだけ使います。</li>
           <li>1週間後に、5分ほどのふりかえりテストへのご協力をお願いします（任意）。</li>
         </ul>
