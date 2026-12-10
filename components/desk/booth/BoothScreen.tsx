@@ -117,12 +117,28 @@ const MATERIAL_KIND: Record<DocKey, string> = {
   review: "paper",
 };
 
-/** 練習の4手順（状態から「いま何をすればよいか」を決める） */
-function practiceStep(s: CaseState, anyOnDesk: boolean): string {
-  if (!anyOnDesk) return "① カウンターの書類を、右の机へ引っぱって出そう（タップでも出せる）";
-  if (s.comparisons.length === 0) return "② 画面右上の赤い「? 照合」を押し、2つの項目をタップして「一致」か「不一致」を記録しよう";
-  if (s.memoOpens === 0) return "③ 照合の記録は「照合メモ」にたまる。机の右端の「照合メモ」を開いて見てみよう";
-  return "④ 右端の「スタンプ」を出し、スタンプをつかんで相談票の上で離す。確信度に丸を付けて窓口へ返そう";
+/** 練習の4手順の案内（/desk は画面上部の1行。研究2は先輩のセリフ PRACTICE_LINES で伝える） */
+const PRACTICE_STEPS = [
+  "① カウンターの書類を、右の机へ引っぱって出そう（タップでも出せる）",
+  "② 画面右上の赤い「? 照合」を押し、2つの項目をタップして「一致」か「不一致」を記録しよう",
+  "③ 照合の記録は「照合メモ」にたまる。机の右端の「照合メモ」を開いて見てみよう",
+  "④ 右端の「スタンプ」を出し、スタンプをつかんで相談票の上で離す。確信度に丸を付けて窓口へ返そう",
+] as const;
+
+/** 研究2：練習の手順を先輩のセリフにする（画面上部の1行は切れて読みにくかったため。手順の中身は PRACTICE_STEPS と同じ） */
+const PRACTICE_LINES = [
+  "まずはカウンターの書類を、右の机へ引っぱって出してみて。タップでも出せるよ。",
+  "次は右上の赤い「? 照合」を押して、2つの項目をタップ。「一致」か「不一致」を記録してね。",
+  "記録は「照合メモ」にたまるよ。机の右端の「照合メモ」を開いてみて。",
+  "最後に、右端の「スタンプ」を出して、相談票の上で押してね。確信度に丸を付けたら窓口へ返そう。",
+] as const;
+
+/** 練習のいまの手順（0〜3）。状態から「いま何をすればよいか」を決める */
+function practiceStepIndex(s: CaseState, anyOnDesk: boolean): 0 | 1 | 2 | 3 {
+  if (!anyOnDesk) return 0;
+  if (s.comparisons.length === 0) return 1;
+  if (s.memoOpens === 0) return 2;
+  return 3;
 }
 
 // 窓口＋机の画面（1件分）。案件の作業と判定後（反応・指導票・解説メモ）を同じ画面で行う
@@ -723,6 +739,14 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
   const anyOnDesk = ALL_KEYS.some((k) => docs[k].place === "desk" && k !== "bulletin");
   // 研究モード（研究2）は1日で終わるので「1日目」を出さない
   const studyMode = useDeskStore((st) => st.studyMode);
+  const practiceIndex = caseData.isPractice && stage === "working" ? practiceStepIndex(s, anyOnDesk) : null;
+  // 研究2の練習：手順が進むたびに、先輩（練習の相談者）のセリフで次の手順を伝える
+  const saidStep = useRef<number | null>(null);
+  useEffect(() => {
+    if (!studyMode || practiceIndex === null || saidStep.current === practiceIndex) return;
+    saidStep.current = practiceIndex;
+    say2(PRACTICE_LINES[practiceIndex]);
+  }, [studyMode, practiceIndex, say2]);
   const heading = caseData.isPractice ? "練習" : studyMode ? `案件 ${indexInDay}/${casesInDay}` : `${day}日目　案件 ${indexInDay}/${casesInDay}`;
   const expression = stage === "returned" && log && !caseData.isPractice ? (log.correct ? "happy" : "upset") : "neutral";
 
@@ -797,9 +821,9 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
       >
         <p className="font-pixel shrink-0 text-base font-bold">{heading}</p>
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          {(caseData.isPractice && stage === "working") || s.inspecting ? (
+          {practiceIndex !== null || s.inspecting ? (
             <p className={`font-pixel min-w-0 shrink truncate text-[15px] ${caseData.isPractice ? "font-bold text-[var(--desk-yellow)]" : "text-[var(--desk-paper-shade)]"}`}>
-              {caseData.isPractice && stage === "working" ? practiceStep(s, anyOnDesk) : "照合中：2つの項目をタップして結ぶ"}
+              {practiceIndex !== null ? (studyMode ? `手順 ${practiceIndex + 1} / 4（先輩の話を見てね）` : PRACTICE_STEPS[practiceIndex]) : "照合中：2つの項目をタップして結ぶ"}
             </p>
           ) : null}
         </div>

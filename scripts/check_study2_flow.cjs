@@ -153,7 +153,7 @@ async function main() {
     check(/配属前の確認テスト/.test(preIntro) && /主任/.test(preIntro), '事前テストの前に「配属前の確認テスト」の掲示と主任の一言');
     // パイロット1を受けた説明の調整
     check(/気楽に答えてね/.test(preIntro) && !/結果はこの場では伝えない/.test(preIntro), 'テストの説明：主任の一言がやわらかい表現になっている');
-    check(/1問15秒ほど/.test(preIntro), 'テストの説明：「直感で、1問15秒ほど」の一言がある（制限時間は付けない）');
+    check(/直感で答えて/.test(preIntro) && !/約2分|1問15秒/.test(preIntro), 'テストの説明：「直感で答えて」の一言があり、時間の目安は出さない');
     check(/送信元が名前なら連絡先に登録済み/.test(preIntro), 'テストの説明：連絡先の注記（1行）がある');
     check(!/自信の度合い/.test(preIntro) && !/正解はこのテストの中では/.test(preIntro), 'テストの説明：「自信の度合い」「正解は表示されません」がない');
     await snap('02-pre-intro');
@@ -255,11 +255,18 @@ async function main() {
       if ((await evaluate(`document.querySelectorAll('[aria-label$="を机へ出す"]').length`)) >= 3) break;
       await sleep(250);
     }
+    // 研究2の練習：手順は先輩のセリフで伝える（画面上部は手順の番号だけ）
+    await waitFor(/まずはカウンターの書類を/);
+    const step1 = await text();
+    check(/手順 1 \/ 4/.test(step1) && !/① カウンターの書類を/.test(step1), '練習：手順1を先輩のセリフで伝え、上部は手順の番号だけ');
+    check(!/（窓口の先輩）|・練習/.test(step1), '練習：相談票に立場と「・練習」を出さない');
     // カウンターのミニを1枚ずつタップ（押して離す）して机へ出す（同時にタップすると1枚目の処理中で受け付けられない）
     for (const name of ['カレンダー', 'メモ', 'ポスター']) {
       await evaluate(`(()=>{const b=[...document.querySelectorAll('[aria-label$="を机へ出す"]')].find((x)=>x.getAttribute('aria-label').startsWith(${JSON.stringify(name)}));if(!b)return;const r=b.getBoundingClientRect();const o={bubbles:true,clientX:r.x+r.width/2,clientY:r.y+r.height/2,pointerId:1,isPrimary:true,button:0};b.dispatchEvent(new PointerEvent('pointerdown',o));window.dispatchEvent(new PointerEvent('pointerup',o));})()`);
       await sleep(500);
     }
+    await waitFor(/次は右上の赤い/);
+    check(/手順 2 \/ 4/.test(await text()), '練習：書類を机に出すと、先輩のセリフが手順2に進む');
     const onDesk = await evaluate(`[...document.querySelectorAll('[data-doc]')].map((d)=>d.getAttribute('data-doc'))`);
     check(['calendar', 'receipt', 'poster'].every((k) => onDesk.includes(k)), `整理の前：資料3枚が机に出ている（${onDesk}）`);
     await click('▤ 整理');
@@ -306,7 +313,7 @@ async function main() {
     check(s.tlx[0].mental === 0 && s.tlx[0].frustration === 15 && s.tlx[1].performance === 20, 'スライダーの値がそのまま記録される');
     check(s.tlx[1].physical === 10, '未回答のつまみの位置（中央）と同じ値を選んでも回答として記録される');
     check(s.survey?.preference === 'game' && s.survey.gameEnjoy === 4, 'アンケートを記録');
-    check(s.playStyle === null && s.contentVersion === 'study2-v5-8q' && s.schemaVersion === 3, 'ゲームを飛ばしたのでタイプ診断は null、版は study2-v5-8q・保存形式 3');
+    check(s.playStyle === null && s.contentVersion === 'study2-v6-8q' && s.schemaVersion === 3, 'ゲームを飛ばしたのでタイプ診断は null、版は study2-v6-8q・保存形式 3');
     check(s.assignMethod === 'manual' && s.assignSlot === null && s.group === 2, 'URL で指定したグループは assignMethod: manual で記録');
     // タイプ診断の表示：保存された状態に診断結果を入れて再読み込み → 研修修了に出る。正誤は出さない
     await evaluate(`(()=>{const k='scamDetective.study2';const o=JSON.parse(sessionStorage.getItem(k));o.state.playStyle={id:'carefulChecker',cases:2,avgComparisons:3,medianRtMs:150000,meanConfidence:4.5,sure:true};sessionStorage.setItem(k,JSON.stringify(o));})()`);

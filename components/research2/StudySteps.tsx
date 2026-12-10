@@ -109,7 +109,7 @@ export function TestIntro({ phase, withPractice, onStart }: { phase: keyof typeo
       <article className={paper}>
         <PaperHeader kicker={f.kicker} title={f.title} />
         <StoryNote line={f.line} />
-        <p className="mt-3 text-[17px] font-bold">全部で8問、約2分です。直感で、1問15秒ほどで答えてください。</p>
+        <p className="mt-3 text-[17px] font-bold">全部で8問です。直感で答えてください。</p>
         <ol className="mt-2 list-decimal space-y-1.5 pl-6 text-[16px] leading-relaxed">
           <li>「相談者の控え」と「届いた通知」を見比べ、6つのボタンから1つ選びます。</li>
           <li>判定の決め手になった食い違い（または一致）に気づいた行を、控えか通知のどちらか1つクリックします。どちらを選んでも同じに扱います（なければ「特になし／勘で答えた」）。</li>
@@ -244,12 +244,12 @@ const THUMB = 24;
 const TLX_ITEMS: { key: keyof Omit<TlxRecord, "at" | "block" | "kind" | "set">; label: string; question: string; low: string; high: string }[] = [
   { key: "mental", label: "頭を使う負担", question: "考えたり、見比べたり、覚えたりする必要がどれくらいありましたか", low: "低い", high: "高い" },
   { key: "physical", label: "体を使う負担", question: "クリックやスクロールなど、体を動かす必要がどれくらいありましたか", low: "低い", high: "高い" },
-  { key: "temporal", label: "時間に追われる感じ", question: "時間に追われる感じがどれくらいありましたか", low: "低い", high: "高い" },
+  { key: "temporal", label: "時間に追われる感じ", question: "どれくらいありましたか", low: "低い", high: "高い" },
   // 他の項目と同じ「低い ↔ 高い」で読めるよう、うまくできなかった感じの強さとして問う（パイロット1：この項目だけ左が良い向きで困惑した）。
   // 値の意味は NASA-TLX の performance と同じ（0＝うまくできた、20＝うまくできなかった）
-  { key: "performance", label: "うまくいかなかった感じ", question: "うまくできなかったと感じる度合いはどれくらいですか", low: "低い（うまくできた）", high: "高い（うまくできなかった）" },
+  { key: "performance", label: "うまくいかなかった感じ", question: "どれくらいありましたか", low: "低い（うまくできた）", high: "高い（うまくできなかった）" },
   { key: "effort", label: "がんばり", question: "そのできばえのために、どれくらいがんばる必要がありましたか", low: "低い", high: "高い" },
-  { key: "frustration", label: "いらいら・不安", question: "いらいらしたり、不安になったりしましたか", low: "低い", high: "高い" },
+  { key: "frustration", label: "いらいら・不安", question: "どれくらいありましたか", low: "低い", high: "高い" },
 ];
 
 const KIND_LABEL: Record<LearnKind, string> = { game: "ゲーム", material: "資料を読む学習" };

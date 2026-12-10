@@ -88,7 +88,6 @@ function IntroPage() {
           <li key={r.id}>{r.text}</li>
         ))}
       </ol>
-      <p className="mt-4 text-[15px] text-gray-600">次のページから、窓口に届いた相談の事例と、その答えと解説を読みます。</p>
     </article>
   );
 }

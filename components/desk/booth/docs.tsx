@@ -110,11 +110,13 @@ export function SlipBody({
   onConfidence: (c: Confidence) => void;
   locked: boolean;
 }) {
+  // 研究モード（研究2）：立場と「・練習」は判定に使わないので出さない（資料の事例ページも名前だけ）
+  const studyMode = useDeskStore((st) => st.studyMode);
   return (
     <div className="flex flex-col gap-1.5 text-[var(--desk-ink)]">
       <p className="text-[15px]">
         <span className="font-pixel text-[13px] text-[var(--desk-slate)]">相談者　</span>
-        {persona.name}（{persona.role}）{isPractice && "・練習"}
+        {studyMode ? persona.name : <>{persona.name}（{persona.role}）{isPractice && "・練習"}</>}
       </p>
       <p className="text-[14px] leading-snug">
         <span className="font-pixel text-[13px] text-[var(--desk-slate)]">相談内容　</span>「{persona.intro}」
@@ -227,7 +229,7 @@ export function ReviewBody({ caseData, log, trust, newCard }: { caseData: Case; 
   // 照合は任意の補助機能なので、決め手の照合をしたかどうかも出さない
   const studyMode = useDeskStore((st) => st.studyMode);
   if (practice && studyMode) {
-    return <p className="font-pixel text-lg font-bold text-[var(--desk-ink)]">練習おわり（正解はありません）</p>;
+    return <p className="font-pixel text-lg font-bold text-[var(--desk-ink)]">練習おわり</p>;
   }
   const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`);
   if (practice) {

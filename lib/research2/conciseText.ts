@@ -68,6 +68,10 @@ export function withStudy2Text(c: Case): Case {
     return { ...c, notifications: c.notifications.map((n) => (n.isTarget ? { ...n, body: STUDY2_PRACTICE_BODY } : n)) };
   }
   const t = STUDY2_CONCISE[c.scenarioId];
-  const documents = replaceDocs(c.documents, STUDY2_DOCS[c.scenarioId]);
+  // 予定の見出し行の「（2026年）」は判定に使わないので消す（行の数と番号は変えない）
+  const documents = replaceDocs(c.documents, STUDY2_DOCS[c.scenarioId]).map((d) => ({
+    ...d,
+    lines: d.lines.map((l) => (l.text.includes("（2026年）") ? { ...l, text: l.text.replace("（2026年）", "") } : l)),
+  }));
   return t ? { ...c, documents, keyPoints: t.keyPoints, learningPoint: t.learningPoint } : { ...c, documents };
 }
