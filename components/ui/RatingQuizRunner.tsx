@@ -212,7 +212,7 @@ export function RatingQuizRunner({
             {/* 決め手の指摘（評定後に出る。カードの行をタップ、または「特になし」） */}
             <div className={`bg-gray-900 rounded-xl p-2.5 transition-opacity ${asked ? "opacity-100" : "opacity-30 pointer-events-none"}`}>
               <p className="text-amber-200 text-sm text-center mb-2">
-                {asked ? <>決め手はどれ？（上のカードの行を<TapWord />）</> : "まず上の評定を選んでください"}
+                {asked ? <>決め手はどれ？（控え・通知のどちらの行でもよい。上のカードの行を<TapWord />）</> : "まず上の評定を選んでください"}
               </p>
               <button
                 type="button"

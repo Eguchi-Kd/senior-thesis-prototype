@@ -113,8 +113,7 @@ function CasePage({ c, index }: { c: Case; index: number }) {
     <article className="rounded-xl bg-white p-5 shadow">
       <h1 className="text-2xl font-bold">事例 {index}</h1>
       <p className="mt-2 text-[17px] leading-relaxed">
-        <span className="font-bold">{persona.name}</span>
-        <span className="text-gray-500">（{persona.role}）</span>：「{persona.intro}」
+        <span className="font-bold">{persona.name}</span>：「{persona.intro}」
       </p>
 
       <section className="mt-3 grid gap-3 md:grid-cols-2">
@@ -167,7 +166,7 @@ function CasePage({ c, index }: { c: Case; index: number }) {
 
       {(otherDocs.length > 0 || others.length > 0) && (
         <details className="mt-3 rounded-lg border border-gray-300 p-2">
-          <summary className="cursor-pointer text-[15px] text-gray-700">そのほかの資料・通知（判定には関係なし）</summary>
+          <summary className="cursor-pointer text-[15px] text-gray-700">そのほかの資料・通知</summary>
           <div className="mt-2 grid gap-2 md:grid-cols-2">
             {otherDocs.map((d) => (
               <DocCard key={d.docId} d={d} keyLines={keyLines} />
@@ -188,7 +187,8 @@ function DocCard({ d, keyLines }: { d: Case["documents"][number]; keyLines: Set<
   return (
     <div className="rounded-lg border border-gray-300 bg-[#faf7ee] p-3">
       <p className="text-sm font-bold text-gray-600">{d.label}</p>
-      {d.lines.map((l) => (
+      {/* 見出しと同じ文字だけの行（例：見出し「メモ」の下の「メモ」）は出さない。行の番号（決め手の印）は元のまま */}
+      {d.lines.filter((l) => l.text !== d.label).map((l) => (
         <p key={l.line} className="whitespace-pre-wrap text-[15px] leading-snug">
           <span className={keyLines.has(`${d.docId}:${l.line}`) ? keyMark : ""}>{l.text}</span>
         </p>

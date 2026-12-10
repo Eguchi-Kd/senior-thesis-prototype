@@ -112,7 +112,7 @@ export function TestIntro({ phase, withPractice, onStart }: { phase: keyof typeo
         <p className="mt-3 text-[17px] font-bold">全部で8問、約2分です。直感で、1問15秒ほどで答えてください。</p>
         <ol className="mt-2 list-decimal space-y-1.5 pl-6 text-[16px] leading-relaxed">
           <li>「相談者の控え」と「届いた通知」を見比べ、6つのボタンから1つ選びます。</li>
-          <li>判断の決め手になった行を1つクリックします（なければ「特になし／勘で答えた」）。</li>
+          <li>判定の決め手になった食い違い（または一致）に気づいた行を、控えか通知のどちらか1つクリックします。どちらを選んでも同じに扱います（なければ「特になし／勘で答えた」）。</li>
         </ol>
         {/* 家族の手口の問題は送信元が名前か番号かで判断するため、この前提だけは残す（問題 v0 の監査で必要とされた） */}
         <p className="mt-3 rounded-sm bg-[var(--desk-paper-shade)] p-2.5 text-[15px] leading-relaxed">送信元が名前なら連絡先に登録済み、電話番号なら未登録の相手です。</p>
@@ -262,7 +262,7 @@ export function TlxForm({ kind, onSubmit }: { kind: LearnKind; onSubmit: (v: Omi
     <Screen>
       <div className="w-full max-w-3xl rounded-2xl bg-gray-900 p-6 text-gray-100 shadow-xl">
         <h1 className="text-xl font-bold">いま終えた「{KIND_LABEL[kind]}」について</h1>
-        <p className="mt-1 text-sm text-gray-400">それぞれ、当てはまる位置までつまみを動かすか、線の上をクリックしてください（約30秒）。</p>
+        <p className="mt-1 text-sm text-gray-400">それぞれ、当てはまる位置までつまみを動かすか、線の上をクリックしてください。</p>
         <div className="mt-4 space-y-4">
           {TLX_ITEMS.map((it) => (
             <div key={it.key}>
