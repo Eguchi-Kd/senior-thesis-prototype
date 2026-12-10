@@ -103,7 +103,8 @@ export type Confidence = 1 | 2 | 3 | 4 | 5;
 export type Outcome = "hit" | "miss" | "fa" | "cr";
 
 /** 書類の操作の種類 */
-export type DocAction = "toDesk" | "toCounter" | "front" | "move";
+/** arrange＝「整理」ボタンで机の書類をまとめて並べ直した（doc は "all"。desk-proto-5〜） */
+export type DocAction = "toDesk" | "toCounter" | "front" | "move" | "arrange";
 
 /** 案件1件のログ。研究1の ScenarioLog と意味を揃える（違いはコメントに明記） */
 export interface CaseLog {

@@ -44,7 +44,7 @@ export const INTRO_STUDY: Line[] = [
 
 /** 研究モードの朝の一言（研究2）。確認ルールは3つとも最初から出す */
 export const MORNING_STUDY: Line[] = [
-  { speaker: "chief", text: "今日は先輩に操作を教わってから、2件を担当してもらう。確認ルールは3つ。どれも大事だから、迷ったら見直すこと。" },
+  { speaker: "chief", text: "確認ルールは3つ。迷ったら窓口だよりを見直そう。" },
 ];
 
 /** 朝の掲示での主任の一言（日ごと） */

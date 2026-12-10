@@ -8,6 +8,7 @@ import { sampleRatingItems } from "@/lib/research2/testItems";
 import type { LearnKind } from "@/lib/research2/design";
 import { useStudy2SaveStatus } from "@/lib/research2/logger";
 import { BLOCK_FRAME, DONE_FRAME, TEST_FRAME, type StoryLine } from "@/lib/research2/story";
+import { PLAY_STYLES, type PlayStyleResult } from "@/lib/research2/playStyle";
 import type { Study2Survey, TlxRecord } from "@/store/study2Store";
 
 // 研究2（/study）のゲーム・資料・テスト以外の画面：同意、テストの説明（＋練習1問）、学習ブロックの前の掲示、負荷の評定、アンケート、終了。
@@ -92,17 +93,13 @@ export function TestIntro({ phase, withPractice, onStart }: { phase: keyof typeo
       <article className={paper}>
         <PaperHeader kicker={f.kicker} title={f.title} />
         <StoryNote line={f.line} />
-        <p className="mt-3 text-[17px] font-bold">全部で16問、約4分です。</p>
+        <p className="mt-3 text-[17px] font-bold">全部で8問、約2分です。直感で、1問15秒ほどで答えてください。</p>
         <ol className="mt-2 list-decimal space-y-1.5 pl-6 text-[16px] leading-relaxed">
-          <li>上の「相談者の控え」と、下の「届いた通知」を見比べます。</li>
-          <li>通知が正常か詐欺かを、6つのボタンから1つ選びます（自信の度合いも一緒に選びます）。</li>
-          <li>続けて、判断の決め手になった行をカードの中から1つクリックします。決め手がなければ「特になし／勘で答えた」を押します。</li>
+          <li>「相談者の控え」と「届いた通知」を見比べ、6つのボタンから1つ選びます。</li>
+          <li>判断の決め手になった行を1つクリックします（なければ「特になし／勘で答えた」）。</li>
         </ol>
-        <p className="mt-3 rounded-sm bg-[var(--desk-paper-shade)] p-3 text-[15px] leading-relaxed">
-          連絡先に登録している相手は名前で、登録していない相手は電話番号で表示されます。
-          <br />
-          正解はこのテストの中では表示されません。
-        </p>
+        {/* 家族の手口の問題は送信元が名前か番号かで判断するため、この前提だけは残す（問題 v0 の監査で必要とされた） */}
+        <p className="mt-3 rounded-sm bg-[var(--desk-paper-shade)] p-2.5 text-[15px] leading-relaxed">送信元が名前なら連絡先に登録済み、電話番号なら未登録の相手です。</p>
         <div className="mt-5 text-right">
           {withPractice ? (
             <button type="button" onClick={() => setPracticing(true)} className={deskButton}>
@@ -165,7 +162,10 @@ function SliderScale({
   marks?: string[];
 }) {
   const take = (e: { currentTarget: HTMLInputElement }) => onChange(Number(e.currentTarget.value));
-  return (
+  const steps = max - min + 1;
+  // 目盛りはつまみの中心と同じ位置に置く。つまみ（幅 THUMB px）の中心は両端から THUMB/2 内側までしか動かない
+  const at = (i: number) => `calc(${THUMB / 2}px + (100% - ${THUMB}px) * ${i / (steps - 1)})`;
+  const slider = (
     <div>
       <input
         type="range"
@@ -180,8 +180,26 @@ function SliderScale({
         aria-valuetext={value === null ? "未回答" : marks ? marks[value - min].replace(/\n/g, "") : String(value)}
         className={`study-slider w-full ${value === null ? "is-unset" : ""}`}
       />
-      {marks ? (
-        <div className="mt-1 grid text-center text-xs leading-tight" style={{ gridTemplateColumns: `repeat(${marks.length}, minmax(0, 1fr))` }}>
+      {/* 段階の目盛り（パイロット1：無段階に見えたため）。負荷は5段ごとに長く数字付き */}
+      <div aria-hidden className="relative h-4">
+        {Array.from({ length: steps }, (_, i) => {
+          const major = marks !== undefined || i % 5 === 0;
+          return (
+            <span key={i} className="absolute top-0 flex -translate-x-1/2 flex-col items-center" style={{ left: at(i) }}>
+              <span className={`w-px ${major ? "h-2.5 bg-gray-400" : "h-1.5 bg-gray-600"} ${value === min + i ? "!bg-amber-300" : ""}`} />
+              {marks === undefined && major && <span className="text-[10px] leading-none text-gray-500">{min + i}</span>}
+            </span>
+          );
+        })}
+      </div>
+    </div>
+  );
+  if (marks) {
+    // 言葉の列（等幅の列の中央）とつまみの位置をそろえるため、スライダーの左右に「列の半分 − つまみの半径」の余白を取る
+    return (
+      <div>
+        <div style={{ paddingInline: `calc(${50 / steps}% - ${THUMB / 2}px)` }}>{slider}</div>
+        <div className="grid text-center text-xs leading-tight" style={{ gridTemplateColumns: `repeat(${steps}, minmax(0, 1fr))` }}>
           {marks.map((m, i) => (
             // 言葉は \n の位置でだけ改行する（幅が狭いと「い」だけが3行目に落ちるため、自動の折り返しはしない）
             <span key={i} className={`whitespace-pre text-[11px] ${value === min + i ? "font-bold text-amber-300" : "text-gray-400"}`}>
@@ -189,22 +207,32 @@ function SliderScale({
             </span>
           ))}
         </div>
-      ) : (
-        <div className="mt-0.5 flex justify-between text-xs text-gray-400">
-          <span>{low}</span>
-          <span>{high}</span>
-        </div>
-      )}
+      </div>
+    );
+  }
+  return (
+    <div>
+      {slider}
+      <div className="mt-0.5 flex justify-between text-xs text-gray-400">
+        <span>{low}</span>
+        <span className={value === null ? "text-gray-500" : "font-bold text-amber-300"}>{value === null ? "未回答" : `選んだ目盛り：${value}`}</span>
+        <span>{high}</span>
+      </div>
     </div>
   );
 }
 
-/** NASA-TLX 素点の6項目（0〜20 の21段階）。performance は左が「良い」 */
+/** つまみの幅（px）。app/desk/desk.css の .study-slider::-webkit-slider-thumb と同じ値 */
+const THUMB = 24;
+
+/** NASA-TLX 素点の6項目（0〜20 の21段階）。どの項目も左＝低い（負担が小さい・うまくできた） */
 const TLX_ITEMS: { key: keyof Omit<TlxRecord, "at" | "block" | "kind" | "set">; label: string; question: string; low: string; high: string }[] = [
   { key: "mental", label: "頭を使う負担", question: "考えたり、見比べたり、覚えたりする必要がどれくらいありましたか", low: "低い", high: "高い" },
   { key: "physical", label: "体を使う負担", question: "クリックやスクロールなど、体を動かす必要がどれくらいありましたか", low: "低い", high: "高い" },
   { key: "temporal", label: "時間に追われる感じ", question: "時間に追われる感じがどれくらいありましたか", low: "低い", high: "高い" },
-  { key: "performance", label: "できばえ", question: "うまくできたと思いますか", low: "うまくできた", high: "できなかった" },
+  // 他の項目と同じ「低い ↔ 高い」で読めるよう、うまくできなかった感じの強さとして問う（パイロット1：この項目だけ左が良い向きで困惑した）。
+  // 値の意味は NASA-TLX の performance と同じ（0＝うまくできた、20＝うまくできなかった）
+  { key: "performance", label: "うまくいかなかった感じ", question: "うまくできなかったと感じる度合いはどれくらいですか", low: "低い（うまくできた）", high: "高い（うまくできなかった）" },
   { key: "effort", label: "がんばり", question: "そのできばえのために、どれくらいがんばる必要がありましたか", low: "低い", high: "高い" },
   { key: "frustration", label: "いらいら・不安", question: "いらいらしたり、不安になったりしましたか", low: "低い", high: "高い" },
 ];
@@ -337,7 +365,7 @@ export function SurveyForm({ onSubmit }: { onSubmit: (s: Omit<Study2Survey, "at"
 }
 
 /** 終了（研修修了）：参加者コードと遅延テストの案内。答え合わせはここでは出さない（遅延テストの後に出す） */
-export function DoneScreen({ code, delayedUrl }: { code: string; delayedUrl: string }) {
+export function DoneScreen({ code, delayedUrl, playStyle }: { code: string; delayedUrl: string; playStyle: PlayStyleResult | null }) {
   const status = useStudy2SaveStatus();
   const sent = status.pending === 0 && status.lastSyncedAt !== null;
   return (
@@ -347,6 +375,7 @@ export function DoneScreen({ code, delayedUrl }: { code: string; delayedUrl: str
         <div className="text-left">
           <StoryNote line={DONE_FRAME.line} />
         </div>
+        {playStyle && <PlayStyleCard result={playStyle} />}
         <p className="mt-4 text-[15px]">あなたの参加者コード</p>
         <p className="mt-1 font-mono text-5xl font-bold tracking-[0.3em] text-[var(--desk-red-dark)]">{code}</p>
         <p className="mt-3 text-[15px]">このコードを記録用紙に書いてください。1週間後のふりかえりテストで使います。</p>
@@ -360,5 +389,27 @@ export function DoneScreen({ code, delayedUrl }: { code: string; delayedUrl: str
         </p>
       </article>
     </Screen>
+  );
+}
+
+/**
+ * 研修修了のタイプ診断（ゲームでの調べ方）。1週間後のふりかえりテストに影響しないよう、正誤・点数は出さない。
+ * 判定は lib/research2/playStyle.ts（照合の数・判定までの時間・確信度の付け方だけ）
+ */
+function PlayStyleCard({ result }: { result: PlayStyleResult }) {
+  const style = PLAY_STYLES[result.id];
+  return (
+    <section className="mt-4 rounded-sm border-2 border-[var(--desk-ink)] bg-white/70 p-3 text-left">
+      <p className="font-pixel text-[13px] font-bold tracking-widest text-[var(--desk-slate)]">あなたの研修スタイル（ゲームでの調べ方）</p>
+      <p className="font-pixel mt-1 text-2xl font-bold">{style.name}</p>
+      <p className="mt-1 text-[15px] leading-relaxed">
+        {style.desc}
+        {result.sure ? "判定には、自信を持って丸を付けていました。" : "確信度は、控えめに付けていました。"}
+      </p>
+      <p className="mt-1 text-[13px] text-[var(--desk-slate)]">
+        1件あたりの照合 {result.avgComparisons} 回 ／ 判定までの時間 約{Math.round(result.medianRtMs / 1000)}秒 ／ 確信度の平均 {result.meanConfidence}
+      </p>
+      <p className="mt-1 text-[13px] text-[var(--desk-slate)]">正解・不正解はここでは出しません（1週間後のふりかえりテストのあとで答え合わせをします）。</p>
+    </section>
   );
 }

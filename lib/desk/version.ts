@@ -3,6 +3,7 @@
 // 終点を「相談票を返した時刻」に変更
 // desk-proto-3：スタンプをつかんで相談票へ・書類の重さと慣性・返却の演出・照合メモ（stampDrops・memoOpens・memoOpenMs を追加）
 // desk-proto-4：ルールブックを廃止し、窓口だより（日付タブ付きの冊子）に統合（rulebookOpens → bulletinOpens、bulletinPages を追加）
-export const DESK_VERSION = "desk-proto-4";
+// desk-proto-5：パイロット1を受けて「整理」ボタン（docEvents に action "arrange"）、確認ルールの短縮、相談者の描き方（ちらつき対策）
+export const DESK_VERSION = "desk-proto-5";
 // ログ構造の版（CaseLog / DeskSession のフィールドを足したら上げる）
 export const DESK_SCHEMA_VERSION = 4;

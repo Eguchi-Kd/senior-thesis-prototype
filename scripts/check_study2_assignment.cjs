@@ -1,7 +1,7 @@
 // 研究2の割付の確認スクリプト（docs/研究2_テスト組み込み計画_試行版.md 段階2）。
 // 1,000人分の参加者コードを作り、次を確かめる：
 //   1. 事前と事後で、同じテンプレートの双子が必ず逆の側（a/b）になる。遅延は事前と同じ側
-//   2. どの段階でも16問すべてが1回ずつ出て、詐欺・安全が3問続かない
+//   2. どの段階でも出題対象（ACTIVE_TEMPLATES）がすべて1回ずつ出て、詐欺・安全が3問続かない
 //   3. 同じコードからは同じ割付・同じ出題順が計算し直される（遅延テストの前提）
 //   4. 事前と事後で出題順が違う人が大半である
 //   5. 参加者コードの先頭がグループ番号で、parseParticipantCode で読み戻せる。各グループの学習条件が 2手口ずつ
@@ -75,11 +75,11 @@ async function main() {
     for (const phase of ["pre", "post", "delayed"]) {
       const items = a.buildTestItems(code, phase);
       sets[phase] = items;
-      check(items.length === 16, `${code} ${phase}：${items.length} 問`);
-      check(new Set(items.map((x) => x.twinId)).size === 16, `${code} ${phase}：テンプレートの重複`);
+      check(items.length === a.ACTIVE_TEMPLATES.length, `${code} ${phase}：${items.length} 問`);
+      check(new Set(items.map((x) => x.twinId)).size === a.ACTIVE_TEMPLATES.length, `${code} ${phase}：テンプレートの重複`);
       check(!a.hasRunOfThree(items.map((x) => x.isFraud)), `${code} ${phase}：詐欺・安全が3問続く`);
     }
-    for (const t of STUDY2_TEMPLATES) {
+    for (const t of a.ACTIVE_TEMPLATES) {
       const pre = sets.pre.find((x) => x.twinId === t.twinId).id;
       const post = sets.post.find((x) => x.twinId === t.twinId).id;
       const delayed = sets.delayed.find((x) => x.twinId === t.twinId).id;
@@ -120,6 +120,36 @@ async function main() {
     check(plans.length === 1 && plans[0].caseIds.length === 2 && plans[0].practiceFirst, `研究モード 組${setId}：練習＋2件＝1日になっていない`);
     check(plans[0].rules.length === 3 && plans[0].rules.every((r) => !r.isNew) && plans[0].allRules, `研究モード 組${setId}：ルールが3つとも最初から出ていない`);
   }
+
+  // 7. 研修修了のタイプ診断：調べ方だけで判定し、正誤では変わらない
+  const ps = await import(pathToFileURL(path.join(ROOT, "lib/research2/playStyle.ts")).href);
+  const T = ps.PLAY_STYLE_THRESHOLDS;
+  const log = (scenarioId, comparisons, rtMs, confidence, correct) => ({
+    scenarioId,
+    comparisons: Array.from({ length: comparisons }, () => ({ removed: false })),
+    rtMs,
+    confidence,
+    correct,
+  });
+  const many = T.manyComparisons + 1;
+  const few = Math.max(0, T.manyComparisons - 1);
+  const slow = T.slowMs + 10_000;
+  const fast = Math.max(1_000, T.slowMs - 10_000);
+  const cases = [
+    [many, slow, "carefulChecker"],
+    [many, fast, "quickChecker"],
+    [few, slow, "observer"],
+    [few, fast, "intuitive"],
+  ];
+  for (const [c, rt, want] of cases) {
+    const r = ps.diagnosePlayStyle([log(0, 0, 999_999, 1, false), log(1, c, rt, 5, true), log(101, c, rt, 4, true)]);
+    check(r && r.id === want && r.cases === 2, `タイプ診断：照合 ${c}・時間 ${rt}ms → ${want}（結果 ${r?.id}）`);
+    const flipped = ps.diagnosePlayStyle([log(1, c, rt, 5, false), log(101, c, rt, 4, false)]);
+    check(flipped.id === r.id, `タイプ診断：正誤を変えても結果が同じ（${want}）`);
+  }
+  check(ps.diagnosePlayStyle([log(0, 3, 1000, 3, true)]) === null, "タイプ診断：練習だけなら null");
+  const removed = ps.diagnosePlayStyle([{ ...log(1, 0, fast, 3, true), comparisons: [{ removed: true }, { removed: true }, { removed: true }] }]);
+  check(removed.avgComparisons === 0, "タイプ診断：トレイから外した照合は数えない");
 
   if (failures.length > 0) {
     console.error(`不整合 ${failures.length} 件（先頭10件）：`);

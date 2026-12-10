@@ -66,8 +66,25 @@ export function hasRunOfThree(isFraud: boolean[]): boolean {
   return false;
 }
 
+/**
+ * 一時的に出題を8問（各手口の F1・S1＝詐欺4・安全4）に絞る（2026-12-10、本実験の時間短縮のため）。
+ * 16問に戻すときは null にし、lib/research2/version.ts の版を戻す。
+ * 事前・事後・遅延のどれも同じ8テンプレートから出す（双子の割付は16問のときと同じ計算）
+ */
+export const ACTIVE_TWIN_IDS: readonly string[] | null = [
+  "T_delivery_F1", "T_delivery_S1",
+  "T_family_F1", "T_family_S1",
+  "T_warning_F1", "T_warning_S1",
+  "T_account_F1", "T_account_S1",
+];
+
+/** 出題に使うテンプレート */
+export const ACTIVE_TEMPLATES: Study2Template[] = ACTIVE_TWIN_IDS
+  ? STUDY2_TEMPLATES.filter((t) => ACTIVE_TWIN_IDS.includes(t.twinId))
+  : STUDY2_TEMPLATES;
+
 /** 出題順（twinId の並び）。詐欺・安全が3問続かないまでシャッフルを引き直す */
-export function itemOrder(code: string, phase: TestPhase, templates: Study2Template[] = STUDY2_TEMPLATES): string[] {
+export function itemOrder(code: string, phase: TestPhase, templates: Study2Template[] = ACTIVE_TEMPLATES): string[] {
   const rand = seededRandom(hash(`${code}:order:${phase}`));
   const byId = new Map(templates.map((t) => [t.twinId, t]));
   const ids = templates.map((t) => t.twinId);
@@ -78,11 +95,11 @@ export function itemOrder(code: string, phase: TestPhase, templates: Study2Templ
     }
     if (!hasRunOfThree(ids.map((id) => byId.get(id)!.isFraud))) return [...ids];
   }
-  // 16問（詐欺8・安全8）では実際には起きない。起きても出題は止めない
+  // 詐欺・安全が同数なら実際には起きない。起きても出題は止めない
   return [...ids];
 }
 
-/** その段階で出す16問（画面用の形） */
+/** その段階で出す問題（画面用の形。ACTIVE_TWIN_IDS のぶん） */
 export function buildTestItems(code: string, phase: TestPhase): RatingTestItem[] {
   const byId = new Map(STUDY2_TEMPLATES.map((t) => [t.twinId, t]));
   return itemOrder(code, phase).map((twinId) => {

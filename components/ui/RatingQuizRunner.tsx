@@ -198,7 +198,7 @@ export function RatingQuizRunner({
                       key={value}
                       type="button"
                       onClick={() => choose(value)}
-                      className={`min-h-11 px-1 py-2 rounded-lg text-[12px] font-bold leading-tight transition-all ${
+                      className={`min-h-11 whitespace-pre-line px-1 py-2 rounded-lg text-[12px] font-bold leading-tight transition-all ${
                         selected ? `${on} scale-105` : asked ? `${base} opacity-50` : base
                       }`}
                     >

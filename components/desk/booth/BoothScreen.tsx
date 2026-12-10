@@ -28,6 +28,9 @@ import {
   STAMP_BAR_H,
   STAMP_TAB_W,
   clampToDesk,
+  arrangeSlots,
+  ARRANGE_FIXED,
+  ARRANGE_STACK,
   defaultSlot,
   deskLeft,
   deskWidth,
@@ -216,6 +219,25 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
     },
     [moveDoc, size],
   );
+
+  // 「整理」：机に出ている書類を、見出しが見えるよう並べ直す（パイロット1：一度に開き過ぎて整理が大変）。
+  // 資料・窓口だより・ヒントは左上から段差を付けて重ね、スマホ・相談票・解説メモは決まった位置へ戻して上に置く
+  const arrange = () => {
+    if (stage !== "working" || debounced("arrange")) return;
+    const onDesk = ALL_KEYS.filter((k) => docs[k].place === "desk");
+    if (onDesk.length === 0) return;
+    const slots = arrangeSlots(onDesk, size);
+    setDocs((d) => {
+      const next = { ...d };
+      for (const k of [...ARRANGE_STACK, ...ARRANGE_FIXED]) {
+        const p = slots[k];
+        if (p) next[k] = { ...d[k], ...p, rot: 0, z: ++zTop.current };
+      }
+      return next;
+    });
+    dispatch({ type: "docEvent", doc: "all", action: "arrange", now: now() });
+    playSound("slide");
+  };
 
   // ---- 1件の流れ ----
   const [arrived, setArrived] = useState(false);
@@ -778,6 +800,16 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
             </p>
           ) : null}
         </div>
+        {/* 整理：机の書類を見出しが見えるよう並べ直す */}
+        <button
+          type="button"
+          onClick={arrange}
+          disabled={stage !== "working"}
+          title="机の書類を、見出しが見えるように並べ直す"
+          className="font-pixel flex h-11 shrink-0 items-center justify-center rounded-full border-4 border-[var(--desk-ink)] bg-[var(--desk-paper-shade)] px-4 text-base font-bold text-[var(--desk-ink)] disabled:opacity-40"
+        >
+          ▤ 整理
+        </button>
         {/* 照合（検査モード）のボタン：書類に重ならないよう上の帯に置く */}
         <button
           type="button"

@@ -152,6 +152,28 @@ export function clampToDesk(key: DocKey, x: number, y: number, s: StageSize): { 
   return { x: clamp(x, dl, dl + deskWidth(s) - w), y: clamp(y, 0, s.h - 52) };
 }
 
+/** 「整理」で左上から段差を付けて重ねる書類（この順に下から重ねる）。パイロット1の「一度に開き過ぎて整理が大変」への対応 */
+export const ARRANGE_STACK: DocKey[] = ["calendar", "receipt", "poster", "bulletin", "hint"];
+/** 決まった位置へ戻す書類（重ねる書類より上に置く） */
+export const ARRANGE_FIXED: DocKey[] = ["phone", "slip", "review"];
+/** 重ねるときの段差（px）。各書類の見出しの帯が隠れない幅 */
+export const ARRANGE_STEP = 40;
+
+/** 「整理」後の位置。keys＝いま机に出ている書類。重ねる書類は見出しが見えるよう段差を付け、残りは defaultSlot へ */
+export function arrangeSlots(keys: DocKey[], s: StageSize): Partial<Record<DocKey, { x: number; y: number }>> {
+  const dl = deskLeft(s);
+  const out: Partial<Record<DocKey, { x: number; y: number }>> = {};
+  ARRANGE_STACK.filter((k) => keys.includes(k)).forEach((k, i) => {
+    out[k] = clampToDesk(k, dl + 8 + i * ARRANGE_STEP, 8 + i * ARRANGE_STEP, s);
+  });
+  for (const k of ARRANGE_FIXED) {
+    if (!keys.includes(k)) continue;
+    const p = defaultSlot(k, s);
+    out[k] = clampToDesk(k, p.x, p.y, s);
+  }
+  return out;
+}
+
 /** スタンプ2つの中心（舞台座標の x）。左＝詐欺の疑い、右＝問題なし */
 export function stampCenters(s: StageSize): { report: number; ignore: number } {
   const dl = deskLeft(s);

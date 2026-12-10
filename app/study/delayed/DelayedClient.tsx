@@ -254,7 +254,7 @@ function Review({ items, answers }: { items: RatingTestItem[]; answers: Study2An
                   {a && (
                     <span className={`ml-3 text-sm ${a.correct ? "text-green-700" : "text-red-700"}`}>
                       あなたの答え：
-                      {RATING_LABELS.find((r) => r.value === a.rating)?.label}（{a.correct ? "正解" : "不正解"}）
+                      {RATING_LABELS.find((r) => r.value === a.rating)?.label.replace(/\n/g, "")}（{a.correct ? "正解" : "不正解"}）
                     </span>
                   )}
                 </p>

@@ -3,12 +3,12 @@
 // 使い方：NEXT_DIST_DIR=.next-claude pnpm dev -p 3123 を起動した状態で
 //         node scripts/check_study2_flow.cjs [baseUrl] [スクリーンショットの出力先]
 // 確かめること：
-//   A. グループ2（資料 → ゲーム）：同意 → 配属前の確認テスト（主任の一言）→ 練習1問 → 事前16問（途中で再読み込みして続きから）→
+//   A. グループ2（資料 → ゲーム）：同意 → 配属前の確認テスト（主任の一言）→ 練習1問 → 事前8問（途中で再読み込みして続きから）→
 //      研修 1/2「研修資料」の掲示 → 資料3ページ → 負荷 → 研修 2/2「実地研修」の掲示 →
 //      ゲーム（導入・朝の掲示にルール3つ・練習の窓口が出るまで。案件の操作は人が確認する）→ 段階を飛ばす → 負荷 →
-//      事後16問 → アンケート → 終了画面に参加者コード
-//      保存される状態：事前・事後16問ずつ、同じテンプレートの双子が事前と事後で逆、学習条件の付与、資料の表示記録、負荷2回、アンケート
-//   B. 遅延テスト：A のコードを入力 → 練習1問 → 16問 → 答え合わせ16問。出題された表層が事前と同じ
+//      事後8問 → アンケート → 終了画面に参加者コード
+//      保存される状態：事前・事後8問ずつ、同じテンプレートの双子が事前と事後で逆、学習条件の付与、資料の表示記録、負荷2回、アンケート
+//   B. 遅延テスト：A のコードを入力 → 練習1問 → 8問 → 答え合わせ8問。出題された表層が事前と同じ
 // 終了コード：不整合があれば 1。
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
@@ -122,10 +122,14 @@ async function main() {
     const hint = () => evaluate(`document.body.innerText.includes('下にスクロール')`);
 
     // 評定式テストを n 問解く（評定はばらす。決め手は「特になし」）
-    const ratings = ['確実に正常', 'たぶん詐欺', 'どちらかといえば正常', '確実に詐欺'];
+    // 「どちらかといえば」のあとは改行して表示している（ボタンの innerText にも改行が入る）
+    const ratings = ['確実に正常', 'たぶん詐欺', 'どちらかといえば\n正常', '確実に詐欺'];
     const answer = async (n, header) => {
       for (let i = 0; i < n; i++) {
         await waitFor(new RegExp(header));
+        // 前の問題のカードが消えきる（切り替えの動き）まで待つ。待たないと消えかけのカードのボタンを押すことがある
+        await send('Page.bringToFront');
+        await sleep(700);
         await click(ratings[i % ratings.length]);
         await click('特になし／勘で答えた');
         await sleep(300);
@@ -140,22 +144,29 @@ async function main() {
     await evaluate(`document.querySelector('input[type=checkbox]').click()`);
     await sleep(200);
     await click('同意して始める →');
-    const preIntro = await waitFor(/全部で16問/);
+    const preIntro = await waitFor(/全部で8問/);
     check(/配属前の確認テスト/.test(preIntro) && /主任/.test(preIntro), '事前テストの前に「配属前の確認テスト」の掲示と主任の一言');
+    // パイロット1を受けた説明の調整
+    check(/気楽に答えてね/.test(preIntro) && !/結果はこの場では伝えない/.test(preIntro), 'テストの説明：主任の一言がやわらかい表現になっている');
+    check(/1問15秒ほど/.test(preIntro), 'テストの説明：「直感で、1問15秒ほど」の一言がある（制限時間は付けない）');
+    check(/送信元が名前なら連絡先に登録済み/.test(preIntro), 'テストの説明：連絡先の注記（1行）がある');
+    check(!/自信の度合い/.test(preIntro) && !/正解はこのテストの中では/.test(preIntro), 'テストの説明：「自信の度合い」「正解は表示されません」がない');
     await snap('02-pre-intro');
     await click('練習問題を1問解く →');
     await answer(1, '練習問題');
-    const PRE = '配属前の確認テスト[\\s\\S]*/ 16';
+    const PRE = '配属前の確認テスト[\\s\\S]*/ 8';
     await waitFor(new RegExp(PRE));
+    const twoLine = await evaluate(`[...document.querySelectorAll('button')].filter((b)=>b.innerText.split('\\n').length===2&&b.innerText.startsWith('どちらかといえば')).map((b)=>b.innerText.split('\\n')[1])`);
+    check(JSON.stringify(twoLine) === '["正常","詐欺"]', `評定ボタン：「どちらかといえば」のあとで改行（${JSON.stringify(twoLine)}）`);
     await snap('03-pre-item');
     await answer(5, PRE);
     // 途中で再読み込み → 6問目から
     await send('Page.reload');
     await sleep(2000);
     await send('Page.bringToFront');
-    const afterReload = await waitFor(/問 \d+ \/ 16/);
-    check(/問 6 \/ 16/.test(afterReload), '事前テストの途中で再読み込みすると続き（6問目）から再開する');
-    await answer(11, PRE);
+    const afterReload = await waitFor(/問 \d+ \/ 8/);
+    check(/問 6 \/ 8/.test(afterReload), '事前テストの途中で再読み込みすると続き（6問目）から再開する');
+    await answer(3, PRE);
 
     const b1 = await waitFor(/研修 1 \/ 2/);
     check(/研修資料/.test(b1) && /先輩/.test(b1), '研修 1/2：「研修資料」の掲示と先輩の一言（グループ2は資料が先）');
@@ -163,7 +174,7 @@ async function main() {
     await click('はじめる →');
     await waitFor(/窓口の仕事/);
     const intro = await text();
-    check(/確認ルール/.test(intro) && (intro.match(/照合する|可能性が高い/g) || []).length >= 3, '資料の1ページ目に確認ルール3つ');
+    check(/確認ルール/.test(intro) && (intro.match(/見比べる|可能性が高い/g) || []).length >= 3, '資料の1ページ目に確認ルール3つ（短くした文面）');
     await snap('04-material-intro');
     await click('次のページ →');
     await waitFor(/事例 1/);
@@ -187,8 +198,11 @@ async function main() {
     await snap('07-tlx');
     check((await nextDisabled()) === true, '負荷の評定：未回答のうちは「次へ」が押せない');
     check((await evaluate(`document.querySelectorAll('input[type=range].is-unset').length`)) === 6, '負荷の評定：6項目ともつまみなし（未回答）で始まる');
+    const tlxText = await text();
+    check(/低い（うまくできた）/.test(tlxText) && !/^うまくできた$/m.test(tlxText), '負荷の評定：「うまくいかなかった感じ」も他と同じ「低い ↔ 高い」の向き');
     await setSliders([0, 3, 6, 9, 12, 15]);
     await sleep(200);
+    check(/選んだ目盛り：15/.test(await text()), '負荷の評定：選んだ目盛りの数字が出る');
     await snap('07b-tlx-answered');
     await click('次へ →');
 
@@ -211,7 +225,7 @@ async function main() {
     await waitFor(/窓口だより/);
     const morning = await text();
     check(/今日の確認ルール/.test(morning) && !/本日から追加/.test(morning) && !/研修 1 日目/.test(morning), '朝の掲示：ルール3つを「今日の確認ルール」として表示');
-    check((morning.match(/照合する|可能性が高い/g) || []).length >= 3, '朝の掲示：ルールが3つとも出ている');
+    check((morning.match(/見比べる|可能性が高い/g) || []).length >= 3, '朝の掲示：ルールが3つとも出ている');
     await snap('09-game-morning');
     await click('窓口を開ける →');
     await sleep(2500);
@@ -223,7 +237,25 @@ async function main() {
     check(/スマホ相談窓口/.test(booth), '窓口：ガラスのステッカーがある');
     const desk = await state('scamDetective.desk');
     check(desk?.studyMode === true && JSON.stringify(desk?.caseOrder) === '[1,101]', 'ゲーム：研究モード・組A（S1・S101）で始まっている');
-    // 案件の操作（書類・照合・スタンプ）は人が確認する。ここでは段階を飛ばす
+    // 「整理」：相談者を呼び、カウンターの書類を3枚机へ出してから整理 → 見出しが見えるよう段差が付く
+    await click('🔊 次の方どうぞ');
+    for (let i = 0; i < 40; i++) {
+      if ((await evaluate(`document.querySelectorAll('[aria-label$="を机へ出す"]').length`)) >= 3) break;
+      await sleep(250);
+    }
+    // カウンターのミニを1枚ずつタップ（押して離す）して机へ出す（同時にタップすると1枚目の処理中で受け付けられない）
+    for (const name of ['カレンダー', 'メモ', 'ポスター']) {
+      await evaluate(`(()=>{const b=[...document.querySelectorAll('[aria-label$="を机へ出す"]')].find((x)=>x.getAttribute('aria-label').startsWith(${JSON.stringify(name)}));if(!b)return;const r=b.getBoundingClientRect();const o={bubbles:true,clientX:r.x+r.width/2,clientY:r.y+r.height/2,pointerId:1,isPrimary:true,button:0};b.dispatchEvent(new PointerEvent('pointerdown',o));window.dispatchEvent(new PointerEvent('pointerup',o));})()`);
+      await sleep(500);
+    }
+    const onDesk = await evaluate(`[...document.querySelectorAll('[data-doc]')].map((d)=>d.getAttribute('data-doc'))`);
+    check(['calendar', 'receipt', 'poster'].every((k) => onDesk.includes(k)), `整理の前：資料3枚が机に出ている（${onDesk}）`);
+    await click('▤ 整理');
+    await sleep(600);
+    const tops = await evaluate(`['calendar','receipt','poster'].map((k)=>parseFloat(document.querySelector('[data-doc="'+k+'"]').style.top))`);
+    check(tops[1] - tops[0] >= 30 && tops[2] - tops[1] >= 30, `整理：資料が見出しの見える段差で重なる（上端 ${tops}）`);
+    await snap('10b-game-arranged');
+    // 案件の操作（照合・スタンプ）は人が確認する。ここでは段階を飛ばす
     await click('段階を飛ばす');
     await waitFor(/いま終えた「ゲーム」について/);
     await setSliders([5, 10, 15, 20, 1, 2]);
@@ -233,7 +265,7 @@ async function main() {
     const postIntro = await waitFor(/研修後の確認テスト/);
     check(/1回目とは別の問題/.test(postIntro), '事後テストの前に「研修後の確認テスト」の掲示');
     await click('はじめる →');
-    await answer(16, '研修後の確認テスト[\\s\\S]*/ 16');
+    await answer(8, '研修後の確認テスト[\\s\\S]*/ 8');
     await waitFor(/アンケート/);
     await snap('11-survey');
     check((await evaluate(`document.querySelectorAll('input[type=range].is-unset').length`)) === 4, 'アンケート：4項目ともつまみなし（未回答）で始まる');
@@ -250,8 +282,8 @@ async function main() {
 
     const s = await state('scamDetective.study2');
     check(s.phase === 'done' && s.completed, '段階が done・完了フラグ');
-    check(s.preTest.length === 16 && s.postTest.length === 16, `事前 ${s.preTest.length}・事後 ${s.postTest.length} 問を記録`);
-    check(new Set(s.preTest.map((a) => a.twinId)).size === 16, '事前：16テンプレートが1回ずつ');
+    check(s.preTest.length === 8 && s.postTest.length === 8, `事前 ${s.preTest.length}・事後 ${s.postTest.length} 問を記録`);
+    check(new Set(s.preTest.map((a) => a.twinId)).size === 8, '事前：8テンプレートが1回ずつ');
     const pre = Object.fromEntries(s.preTest.map((a) => [a.twinId, a.questionId]));
     check(s.postTest.every((a) => pre[a.twinId] && pre[a.twinId] !== a.questionId), '同じテンプレートの双子が事前と事後で逆');
     const gameTactics = new Set(s.preTest.filter((a) => a.condition === 'game').map((a) => a.tactic));
@@ -261,6 +293,16 @@ async function main() {
     check(s.tlx[0].mental === 0 && s.tlx[0].frustration === 15 && s.tlx[1].performance === 20, 'スライダーの値がそのまま記録される');
     check(s.tlx[1].physical === 10, '未回答のつまみの位置（中央）と同じ値を選んでも回答として記録される');
     check(s.survey?.preference === 'game' && s.survey.gameEnjoy === 4, 'アンケートを記録');
+    check(s.playStyle === null && s.contentVersion === 'study2-v1-8q' && s.schemaVersion === 2, 'ゲームを飛ばしたのでタイプ診断は null、版は study2-v1-8q・保存形式 2');
+    // タイプ診断の表示：保存された状態に診断結果を入れて再読み込み → 研修修了に出る。正誤は出さない
+    await evaluate(`(()=>{const k='scamDetective.study2';const o=JSON.parse(sessionStorage.getItem(k));o.state.playStyle={id:'carefulChecker',cases:2,avgComparisons:3,medianRtMs:150000,meanConfidence:4.5,sure:true};sessionStorage.setItem(k,JSON.stringify(o));})()`);
+    await send('Page.reload');
+    await sleep(2000);
+    await send('Page.bringToFront');
+    const doneStyle = await waitFor(/あなたの研修スタイル/);
+    check(/じっくり照合タイプ/.test(doneStyle) && /正解・不正解はここでは出しません/.test(doneStyle), '研修修了：タイプ診断と「正解・不正解は出しません」が出る');
+    check(!/正解率|点数|\d+ ?問中/.test(doneStyle), '研修修了：正誤や点数を出していない');
+    await snap('12b-done-style');
     check(['consent', 'preIntro', 'pre', 'block1', 'tlx1', 'block2', 'tlx2', 'postIntro', 'post', 'survey', 'done'].every((k) => typeof s.phaseTimes[k] === 'number'), '各段階の開始時刻を記録');
     check(s.preTest.every((a) => a.reactionTimeMs >= 0 && a.position >= 1), '反応時間と出題位置を記録');
 
@@ -273,12 +315,12 @@ async function main() {
     await waitFor(/研修の内容を覚えているか/);
     await click('練習問題を1問解く →');
     await answer(1, '練習問題');
-    await answer(16, 'ふりかえりテスト[\\s\\S]*/ 16');
+    await answer(8, 'ふりかえりテスト[\\s\\S]*/ 8');
     const review = await waitFor(/全問の答えと見分け方/);
     await snap('13-delayed-review');
-    check((review.match(/見分け方：/g) || []).length === 16 && /答え合わせ/.test(review), '答え合わせに16問');
+    check((review.match(/見分け方：/g) || []).length === 8 && /答え合わせ/.test(review), '答え合わせに8問');
     const d = await state('scamDetective.study2Delayed');
-    check(d.answers.length === 16, `遅延 ${d.answers.length} 問を記録`);
+    check(d.answers.length === 8, `遅延 ${d.answers.length} 問を記録`);
     check(d.answers.every((a) => pre[a.twinId] === a.questionId), '遅延の表層が事前と同じ');
     check(d.answers.every((a, i) => a.condition === s.preTest.find((p) => p.twinId === a.twinId).condition), '遅延の学習条件が本実験と同じ');
 

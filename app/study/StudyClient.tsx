@@ -156,7 +156,7 @@ function PhaseScreen() {
         />
       );
     case "done":
-      return <DoneScreen code={s.participantCode} delayedUrl={`${window.location.origin}${BASE_PATH}/study/delayed/`} />;
+      return <DoneScreen code={s.participantCode} delayedUrl={`${window.location.origin}${BASE_PATH}/study/delayed/`} playStyle={s.playStyle} />;
   }
 }
 

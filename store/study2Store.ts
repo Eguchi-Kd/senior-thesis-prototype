@@ -6,6 +6,7 @@ import { generateParticipantCode, twinAssignment, twinSideFor } from "@/lib/rese
 import { STUDY2_CONTENT_VERSION, STUDY2_SCHEMA_VERSION } from "@/lib/research2/version";
 import type { Tactic } from "@/lib/research2/types";
 import type { CaseLog } from "@/lib/desk/types";
+import { diagnosePlayStyle, type PlayStyleResult } from "@/lib/research2/playStyle";
 
 // 研究2（/study）の状態。研究1の gameStore・/desk の deskStore とは混ぜない（ゲームの中身は deskStore の研究モードで動かし、案件ログをここへ写す）。
 // sessionStorage に保存して、再読み込みから続きを再開する。流れは docs/研究2_テスト組み込み計画_試行版.md §1。
@@ -104,6 +105,8 @@ export interface Study2State {
   completed: boolean;
   /** 最初の送信がサーバーに届いたか（firstSavedAt を付けるのは届くまで） */
   firstSaved: boolean;
+  /** 研修修了で見せたタイプ診断（ゲームでの調べ方だけから判定。正誤は使わない）。ゲームを飛ばしたときは null */
+  playStyle: PlayStyleResult | null;
 
   markFirstSaved: () => void;
   /** URL のグループ番号で始める（既に同じグループで始めていれば何もしない＝再開） */
@@ -157,6 +160,7 @@ const initialState = () => ({
   hiddenTotalMs: 0,
   completed: false,
   firstSaved: false,
+  playStyle: null as PlayStyleResult | null,
 });
 
 /** 段階の記録に使うキー（block・tlx は添字つき） */
@@ -290,7 +294,7 @@ export const useStudy2Store = create<Study2State>()(
 
       markFirstSaved: () => set({ firstSaved: true }),
 
-      finishGame: (rec) => set({ gameBlock: rec }),
+      finishGame: (rec) => set({ gameBlock: rec, playStyle: diagnosePlayStyle(rec.cases) }),
 
       startMaterial: () => {
         if (get().materialStartedAt === null) set({ materialStartedAt: Date.now(), materialViews: [] });
@@ -357,5 +361,6 @@ export function toStudy2Payload(s: Study2State) {
     hiddenCount: s.hiddenCount,
     hiddenTotalMs: s.hiddenTotalMs,
     completed: s.completed,
+    playStyle: s.playStyle,
   };
 }

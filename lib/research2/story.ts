@@ -17,7 +17,7 @@ export const TEST_FRAME: Record<TestPhase, { kicker: string; title: string; line
   pre: {
     kicker: "配属初日",
     title: "配属前の確認テスト",
-    line: { speaker: "chief", text: "スマホ相談窓口へようこそ。研修を始める前に、いまの力を確かめておこう。結果はこの場では伝えない。" },
+    line: { speaker: "chief", text: "スマホ相談窓口へようこそ。研修を始める前に、いまの力を確かめておこう。答え合わせはあとでまとめてするから、気楽に答えてね。" },
   },
   post: {
     kicker: "研修のあと",

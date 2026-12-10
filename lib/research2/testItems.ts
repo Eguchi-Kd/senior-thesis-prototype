@@ -23,8 +23,9 @@ export type Rating = 1 | 2 | 3 | 4 | 5 | 6;
 export const RATING_LABELS: { value: Rating; label: string }[] = [
   { value: 1, label: "確実に正常" },
   { value: 2, label: "たぶん正常" },
-  { value: 3, label: "どちらかといえば正常" },
-  { value: 4, label: "どちらかといえば詐欺" },
+  // 「どちらかといえば」のあとで改行して見せる（ボタンは whitespace-pre-line）。1行で使うときは \n を除く
+  { value: 3, label: "どちらかといえば\n正常" },
+  { value: 4, label: "どちらかといえば\n詐欺" },
   { value: 5, label: "たぶん詐欺" },
   { value: 6, label: "確実に詐欺" },
 ];
