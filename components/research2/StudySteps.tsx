@@ -14,7 +14,7 @@ import type { Study2Survey, TlxRecord } from "@/store/study2Store";
 // 研究2（/study）のゲーム・資料・テスト以外の画面：同意、テストの説明（＋練習1問）、学習ブロックの前の掲示、負荷の評定、アンケート、終了。
 // 流れ全体を「スマホ相談窓口の新人研修」の物語でくるむ（台詞は lib/research2/story.ts）。背景と紙はゲームと同じ見た目にする。
 // ただし同意・負荷の評定・アンケートの文言は物語に入れず中立のまま。テストの問題カードも中立のまま（RatingQuizRunner）。
-// 文言は試行版。同意の文面は倫理審査で承認されたものに差し替えるまで本実験に使わない（計画 §4）。
+// 同意の文面は本番用（12/11 の参加者説明の原稿 docs/研究2_参加者説明_1211_原稿.json と同じ内容）。
 
 const panel = "w-full max-w-2xl rounded-2xl bg-gray-900 p-6 text-gray-100 shadow-xl";
 const primary = "min-h-12 rounded-lg bg-blue-600 px-6 text-lg font-bold text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:bg-gray-700 disabled:text-gray-400";
@@ -63,12 +63,12 @@ export function ConsentStep({ group, onAgree }: { group: number | null; onAgree:
       <div className={panel}>
         {group !== null && <p className="mb-3 text-right text-xs text-gray-500">実験者確認：グループ {group}</p>}
         <h1 className="text-2xl font-bold">研究への参加の確認</h1>
-        <p className="mt-1 text-sm text-amber-300">【試行版の仮の文面】倫理審査で承認された文面に差し替えてから本実験に使う</p>
         <ul className="mt-4 list-disc space-y-1.5 pl-6 text-[16px] leading-relaxed text-gray-200">
-          <li>配布した研究の説明書の内容を確認しました。</li>
-          <li>所要時間は約20分です。途中でやめても不利益はありません。</li>
+          <li>研究の目的と内容について、説明を受けました。</li>
+          <li>所要時間は約15分です。</li>
+          <li>参加は自由です。参加しなくても、途中でやめても、不利益はなく、講義の成績にも一切関係しません。</li>
           <li>回答は名前と結び付けずに保存し、研究の目的にだけ使います。</li>
-          <li>1週間後に、5分ほどの短いテストへのご協力をお願いします（任意）。</li>
+          <li>1週間後に、5分ほどのふりかえりテストへのご協力をお願いします（任意）。</li>
         </ul>
         <label className="mt-5 flex cursor-pointer items-center gap-3 text-lg">
           <input type="checkbox" className="h-6 w-6" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
@@ -380,8 +380,8 @@ export function SurveyForm({ onSubmit }: { onSubmit: (s: Omit<Study2Survey, "at"
   );
 }
 
-/** 終了（研修修了）：参加者コードと遅延テストの案内。答え合わせはここでは出さない（遅延テストの後に出す） */
-export function DoneScreen({ code, delayedUrl, playStyle }: { code: string; delayedUrl: string; playStyle: PlayStyleResult | null }) {
+/** 終了（研修修了）：参加者コードの案内。遅延テストのURLは当日に実験者が配るので画面には出さない。答え合わせはここでは出さない（遅延テストの後に出す） */
+export function DoneScreen({ code, playStyle }: { code: string; playStyle: PlayStyleResult | null }) {
   const status = useStudy2SaveStatus();
   const sent = status.pending === 0 && status.lastSyncedAt !== null;
   return (
@@ -395,11 +395,7 @@ export function DoneScreen({ code, delayedUrl, playStyle }: { code: string; dela
         <p className="mt-4 text-[15px]">あなたの参加者コード</p>
         <p className="mt-1 font-mono text-5xl font-bold tracking-[0.3em] text-[var(--desk-red-dark)]">{code}</p>
         <p className="mt-3 text-[15px]">このコードを記録用紙に書いてください。1週間後のふりかえりテストで使います。</p>
-        <p className="mt-4 rounded-sm bg-[var(--desk-paper-shade)] p-3 text-[15px]">
-          1週間後のふりかえりテスト：<span className="font-mono break-all">{delayedUrl}</span>
-          <br />
-          今日のテストの答えと解説は、ふりかえりテストの後にまとめて表示します。
-        </p>
+        <p className="mt-4 rounded-sm bg-[var(--desk-paper-shade)] p-3 text-[15px]">今日のテストの答えと解説は、ふりかえりテストの後にまとめて表示します。</p>
         <p className={`mt-4 text-sm ${sent ? "text-green-700" : status.lastError ? "text-red-700" : "text-[var(--desk-slate)]"}`}>
           {sent ? "● 回答の送信が完了しました" : status.lastError ? "● 送信に失敗しました。実験者に声をかけてください" : "● 回答を送信しています…"}
         </p>

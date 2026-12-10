@@ -5,7 +5,6 @@ import { RatingQuizRunner, type RatingQuizResult } from "@/components/ui/RatingQ
 import { StudyGameBlock } from "@/components/research2/StudyGameBlock";
 import { StudyMaterial } from "@/components/research2/StudyMaterial";
 import { BlockIntro, ConsentStep, DoneScreen, SurveyForm, TestIntro, TlxForm } from "@/components/research2/StudySteps";
-import { BASE_PATH } from "@/lib/basePath";
 import { buildTestItems } from "@/lib/research2/assignment";
 import { isGroup, type Group } from "@/lib/research2/design";
 import { assignGroup } from "@/lib/research2/groupAssign";
@@ -173,7 +172,7 @@ function PhaseScreen() {
         />
       );
     case "done":
-      return <DoneScreen code={s.participantCode} delayedUrl={`${window.location.origin}${BASE_PATH}/study/delayed/`} playStyle={s.playStyle} />;
+      return <DoneScreen code={s.participantCode} playStyle={s.playStyle} />;
   }
 }
 

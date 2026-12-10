@@ -144,6 +144,7 @@ async function main() {
     await open(base + 'study/?g=2&fixed=1&debug=1');
     await waitFor(/研究への参加の確認/);
     check(/実験者確認：グループ 2/.test(await text()), '同意画面にグループ番号が出る');
+    check(!/試行版|仮の文面/.test(await text()), '同意画面が本番用の文面（試行版の注記がない）');
     await snap('01-consent');
     await evaluate(`document.querySelector('input[type=checkbox]').click()`);
     await sleep(200);
@@ -280,6 +281,7 @@ async function main() {
     await click('送信する →');
     const done = await waitFor(/参加者コード/);
     check(/研修修了/.test(done), '終了画面が「研修修了」');
+    check(!/study\/delayed/.test(done), '終了画面にふりかえりテストのURLを出さない');
     await snap('12-done');
     const code = (done.match(/\n([1-4][A-Z2-9]{5})\n/) || [])[1];
     check(!!code && code[0] === '2', `終了画面に参加者コード（先頭がグループ番号）：${code}`);
