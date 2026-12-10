@@ -10,6 +10,7 @@ import { playSound, preloadSounds, stopSound } from "@/lib/desk/sfx";
 import { withStudy2Text } from "@/lib/research2/conciseText";
 import { SETS, type SetId } from "@/lib/research2/design";
 import { currentDayPlan, currentOrder, currentScenarioId, useDeskStore } from "@/store/deskStore";
+import type { CaseLog } from "@/lib/desk/types";
 import type { GameBlockRecord } from "@/store/study2Store";
 
 interface Props {
@@ -18,13 +19,15 @@ interface Props {
   started: boolean;
   onStarted: () => void;
   onDone: (rec: GameBlockRecord) => void;
+  /** 1件判定するごとに、それまでの案件ログを渡す（途中でやめた人の記録を残すため） */
+  onProgress?: (cases: CaseLog[]) => void;
 }
 
 /**
  * 研究2のゲーム条件。/desk の画面部品を研究モード（練習＋2件＝1日、ルール3つ、結末なし）で並べる。
  * 遷移：導入 → 朝の掲示 → 練習 → 案件2件 → 日次レポート →（結末の代わりに）研究の流れへ戻る
  */
-export function StudyGameBlock({ set, started, onStarted, onDone }: Props) {
+export function StudyGameBlock({ set, started, onStarted, onDone, onProgress }: Props) {
   const s = useDeskStore();
   const doneRef = useRef(false);
 
@@ -42,6 +45,13 @@ export function StudyGameBlock({ set, started, onStarted, onDone }: Props) {
     if (s.phase === "ending" || s.phase === "final") stopSound("bgm");
     else if (s.phase !== "morning") playSound("bgm");
   }, [started, s.phase]);
+
+  // 判定が記録されるたびに、途中の案件ログを研究の記録へ写す（練習を含む）
+  const logCount = s.logs.length;
+  useEffect(() => {
+    if (!started || logCount === 0) return;
+    onProgress?.(useDeskStore.getState().logs);
+  }, [started, logCount, onProgress]);
 
   // 日次レポートの後（結末に入った時点）で、案件ログを研究の記録へ写して戻る
   useEffect(() => {

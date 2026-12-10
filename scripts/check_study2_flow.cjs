@@ -275,6 +275,19 @@ async function main() {
     const tops = await evaluate(`['calendar','receipt','poster'].map((k)=>parseFloat(document.querySelector('[data-doc="'+k+'"]').style.top))`);
     check(tops[1] - tops[0] >= 30 && tops[2] - tops[1] >= 30, `整理：資料が見出しの見える段差で重なる（上端 ${tops}）`);
     await snap('10b-game-arranged');
+    // 日次レポート（今日の記録）：判定2件を入れた状態にして再読み込み → 画面全体を横に使う配置、カードなし。
+    // あわせて、判定のたびに案件ログが研究の記録（gameCasesSoFar）へ写ることを確かめる
+    await evaluate(`(()=>{const k='scamDetective.desk';const o=JSON.parse(sessionStorage.getItem(k));const base={day:1,decision:'report',confidence:4,hintUsed:false,hintAt:null,docTabViews:[],fieldSelections:[],linkEvents:[],comparisons:[],keyPairCompared:false,bulletinOpens:0,bulletinPages:[],inspectToggles:0,docEvents:[],reviewViewMs:1000,stampDrops:0,memoOpens:0,memoOpenMs:0,dialogueSkipped:false,portraitShown:true,openedAt:1,decidedAt:60001,rtMs:60000};o.state.logs=[{...base,scenarioId:0,order:0,correct:true,outcome:'hit',scoreDelta:0},{...base,scenarioId:1,order:1,correct:true,outcome:'hit',scoreDelta:10},{...base,scenarioId:101,order:2,decision:'report',correct:false,outcome:'fa',scoreDelta:-10}];o.state.practiceDone=true;o.state.phase='dayReport';sessionStorage.setItem(k,JSON.stringify(o));})()`);
+    await open(base + 'study/?g=2&fixed=1&debug=1');
+    await waitFor(/今日の記録/);
+    await sleep(4000);
+    const report = await text();
+    check(/今日の記録/.test(report) && !/1日目の記録|手口カード/.test(report) && /止めすぎ/.test(report), '今日の記録：日付と手口カードを出さず、講評を出す');
+    const wide = await evaluate(`(()=>{const m=document.querySelector('main.night-screen');const cols=getComputedStyle(m).gridTemplateColumns.split(' ').length;return {w:m.getBoundingClientRect().width,vw:window.innerWidth,cols};})()`);
+    check(wide.cols === 2 && wide.w >= wide.vw - 2, `今日の記録：画面全体を横に使う2列の配置（幅 ${Math.round(wide.w)}/${wide.vw}・${wide.cols}列）`);
+    await snap('10c-game-dayreport');
+    const prog = await state('scamDetective.study2');
+    check(prog.gameCasesSoFar?.length === 3, `判定のたびに案件ログを研究の記録へ写す（gameCasesSoFar ${prog.gameCasesSoFar?.length} 件）`);
     // 案件の操作（照合・スタンプ）は人が確認する。ここでは段階を飛ばす
     await click('段階を飛ばす');
     await waitFor(/いま終えた「ゲーム」について/);
@@ -314,7 +327,7 @@ async function main() {
     check(s.tlx[0].mental === 0 && s.tlx[0].frustration === 15 && s.tlx[1].performance === 20, 'スライダーの値がそのまま記録される');
     check(s.tlx[1].physical === 10, '未回答のつまみの位置（中央）と同じ値を選んでも回答として記録される');
     check(s.survey?.preference === 'game' && s.survey.gameEnjoy === 4, 'アンケートを記録');
-    check(s.playStyle === null && s.contentVersion === 'study2-v7-8q' && s.schemaVersion === 3, 'ゲームを飛ばしたのでタイプ診断は null、版は study2-v7-8q・保存形式 3');
+    check(s.playStyle === null && s.contentVersion === 'study2-v8-8q' && s.schemaVersion === 4, 'ゲームを飛ばしたのでタイプ診断は null、版は study2-v8-8q・保存形式 4');
     check(s.assignMethod === 'manual' && s.assignSlot === null && s.group === 2, 'URL で指定したグループは assignMethod: manual で記録');
     // タイプ診断の表示：保存された状態に診断結果を入れて再読み込み → 研修修了に出る。正誤は出さない
     await evaluate(`(()=>{const k='scamDetective.study2';const o=JSON.parse(sessionStorage.getItem(k));o.state.playStyle={id:'carefulChecker',cases:2,avgComparisons:3,medianRtMs:150000,meanConfidence:4.5,sure:true};sessionStorage.setItem(k,JSON.stringify(o));})()`);

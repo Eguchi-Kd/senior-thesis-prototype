@@ -100,6 +100,8 @@ export interface Study2State {
   preTest: Study2Answer[];
   postTest: Study2Answer[];
   gameBlock: GameBlockRecord | null;
+  /** ゲームのブロックの途中の案件ログ（1件判定するごとに写して保存する。ゲームの途中でやめた人の記録を残すため。保存形式 4〜） */
+  gameCasesSoFar: CaseLog[];
   materialBlock: MaterialBlockRecord | null;
   /** 資料のブロックの途中の記録（再読み込みに備えて逐次保存） */
   materialViews: MaterialView[];
@@ -133,6 +135,7 @@ export interface Study2State {
   recordAnswer: (phase: "pre" | "post", r: RatingQuizResult) => void;
   markGameStarted: () => void;
   finishGame: (rec: GameBlockRecord) => void;
+  recordGameProgress: (cases: CaseLog[]) => void;
   addMaterialView: (v: MaterialView) => void;
   startMaterial: () => void;
   finishMaterial: (set: SetId) => void;
@@ -165,6 +168,7 @@ const initialState = () => ({
   preTest: [] as Study2Answer[],
   postTest: [] as Study2Answer[],
   gameBlock: null as GameBlockRecord | null,
+  gameCasesSoFar: [] as CaseLog[],
   materialBlock: null as MaterialBlockRecord | null,
   materialViews: [] as MaterialView[],
   materialStartedAt: null as number | null,
@@ -332,7 +336,9 @@ export const useStudy2Store = create<Study2State>()(
 
       markFirstSaved: () => set({ firstSaved: true }),
 
-      finishGame: (rec) => set({ gameBlock: rec, playStyle: diagnosePlayStyle(rec.cases) }),
+      finishGame: (rec) => set({ gameBlock: rec, gameCasesSoFar: rec.cases, playStyle: diagnosePlayStyle(rec.cases) }),
+
+      recordGameProgress: (cases) => set({ gameCasesSoFar: cases }),
 
       startMaterial: () => {
         if (get().materialStartedAt === null) set({ materialStartedAt: Date.now(), materialViews: [] });
@@ -395,6 +401,7 @@ export function toStudy2Payload(s: Study2State) {
     preTest: s.preTest,
     postTest: s.postTest,
     gameBlock: s.gameBlock,
+    gameCasesSoFar: s.gameCasesSoFar,
     materialBlock: s.materialBlock,
     materialViews: s.materialViews,
     tlx: s.tlx,

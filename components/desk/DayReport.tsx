@@ -57,7 +57,7 @@ export function DayReport({ day, logs, trust, newCards, isLastDay, onNext, lastL
 
   const done = shown >= total;
   return (
-    <main className={`night-screen grid h-dvh gap-3 overflow-hidden p-3 ${study ? "mx-auto max-w-2xl grid-cols-1" : "grid-cols-[3fr_2fr]"}`} onClick={() => setShown(total)}>
+    <main className="night-screen grid h-dvh grid-cols-[3fr_2fr] gap-3 overflow-hidden p-3" onClick={() => setShown(total)}>
       <section className="flex min-h-0 flex-col">
         <p className="font-pixel text-sm tracking-[0.3em] text-[var(--desk-ash)]">業務終了</p>
         <h2 className="font-pixel text-2xl font-bold">{study ? "今日の記録" : `${day}日目の記録`}</h2>
@@ -71,7 +71,7 @@ export function DayReport({ day, logs, trust, newCards, isLastDay, onNext, lastL
             ))}
           </tbody>
         </table>
-        {shown >= total && (
+        {shown >= total && !study && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-2 flex gap-2">
             <Portrait id={line.speaker} fallback={SPEAKER_NAME[line.speaker][0]} size={48} />
             <p className="font-pixel text-base leading-relaxed">
@@ -92,6 +92,20 @@ export function DayReport({ day, logs, trust, newCards, isLastDay, onNext, lastL
           {!done ? "▼ 続き" : isLastDay ? lastLabel : `${day + 1}日目へ →`}
         </button>
       </section>
+      {/* 研究2：手口カードの代わりに、右側（画面の残り）へ主任の講評を大きく出す。画面全体を横に使う配置は /desk と同じ */}
+      {study && (
+        <section className="flex min-h-0 flex-col justify-center">
+          {shown >= total && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col items-start gap-2 rounded-sm border-2 border-[var(--desk-shadow)] p-3">
+              <Portrait id={line.speaker} fallback={SPEAKER_NAME[line.speaker][0]} size={72} />
+              <p className="font-pixel text-lg leading-relaxed">
+                <span className="text-[14px] text-[var(--desk-ash)]">{SPEAKER_NAME[line.speaker]}　</span>
+                {line.text}
+              </p>
+            </motion.div>
+          )}
+        </section>
+      )}
       {!study && (
       <section className="scroll-contain min-h-0 overflow-y-auto">
         <p className="font-pixel mb-1.5 text-sm font-bold text-[var(--desk-ash)]">今日獲得した手口カード（{newCards.length}枚）</p>

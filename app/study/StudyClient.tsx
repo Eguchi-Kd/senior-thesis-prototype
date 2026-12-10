@@ -11,6 +11,7 @@ import { assignGroup } from "@/lib/research2/groupAssign";
 import { saveStudy2 } from "@/lib/research2/logger";
 import { TEST_FRAME } from "@/lib/research2/story";
 import { useDeskStore } from "@/store/deskStore";
+import type { CaseLog } from "@/lib/desk/types";
 import { currentBlock, toStudy2Payload, useStudy2Store, type GameBlockRecord } from "@/store/study2Store";
 
 interface Query {
@@ -112,6 +113,13 @@ function PhaseScreen() {
   const finishPre = useCallback(() => useStudy2Store.getState().advanceFrom("pre"), []);
   const finishPost = useCallback(() => useStudy2Store.getState().advanceFrom("post"), []);
   const onGameStarted = useCallback(() => useStudy2Store.getState().markGameStarted(), []);
+  // ゲームの途中の案件ログを1件ごとに保存する（ゲームの途中でやめた人の記録を残すため）
+  const onGameProgress = useCallback((cases: CaseLog[]) => {
+    const st = useStudy2Store.getState();
+    if (st.phase !== "block") return;
+    st.recordGameProgress(cases);
+    void saveStudy2();
+  }, []);
   const onGameDone = useCallback((rec: GameBlockRecord) => {
     const st = useStudy2Store.getState();
     if (st.phase !== "block") return;
@@ -134,12 +142,16 @@ function PhaseScreen() {
       if (!block) return null;
       if (!blockStarted && introDone !== s.blockIndex) return <BlockIntro kind={block.kind} index={s.blockIndex} onStart={() => setIntroDone(s.blockIndex)} />;
       return block.kind === "game" ? (
-        <StudyGameBlock set={block.set} started={s.gameStarted} onStarted={onGameStarted} onDone={onGameDone} />
+        <StudyGameBlock set={block.set} started={s.gameStarted} onStarted={onGameStarted} onDone={onGameDone} onProgress={onGameProgress} />
       ) : (
         <StudyMaterial
           set={block.set}
           onStart={s.startMaterial}
-          onView={s.addMaterialView}
+          onView={(v) => {
+            // 資料のページを1つ読み終えるたびに保存する（資料の途中でやめた人の記録を残すため）
+            s.addMaterialView(v);
+            void saveStudy2();
+          }}
           onDone={() => {
             s.finishMaterial(block.set);
             advance();
