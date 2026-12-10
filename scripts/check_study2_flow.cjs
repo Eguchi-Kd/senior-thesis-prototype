@@ -305,7 +305,7 @@ async function main() {
     check(s.tlx[0].mental === 0 && s.tlx[0].frustration === 15 && s.tlx[1].performance === 20, 'スライダーの値がそのまま記録される');
     check(s.tlx[1].physical === 10, '未回答のつまみの位置（中央）と同じ値を選んでも回答として記録される');
     check(s.survey?.preference === 'game' && s.survey.gameEnjoy === 4, 'アンケートを記録');
-    check(s.playStyle === null && s.contentVersion === 'study2-v3-8q' && s.schemaVersion === 3, 'ゲームを飛ばしたのでタイプ診断は null、版は study2-v3-8q・保存形式 3');
+    check(s.playStyle === null && s.contentVersion === 'study2-v4-8q' && s.schemaVersion === 3, 'ゲームを飛ばしたのでタイプ診断は null、版は study2-v4-8q・保存形式 3');
     check(s.assignMethod === 'manual' && s.assignSlot === null && s.group === 2, 'URL で指定したグループは assignMethod: manual で記録');
     // タイプ診断の表示：保存された状態に診断結果を入れて再読み込み → 研修修了に出る。正誤は出さない
     await evaluate(`(()=>{const k='scamDetective.study2';const o=JSON.parse(sessionStorage.getItem(k));o.state.playStyle={id:'carefulChecker',cases:2,avgComparisons:3,medianRtMs:150000,meanConfidence:4.5,sure:true};sessionStorage.setItem(k,JSON.stringify(o));})()`);
@@ -313,7 +313,7 @@ async function main() {
     await sleep(2000);
     await send('Page.bringToFront');
     const doneStyle = await waitFor(/あなたの研修スタイル/);
-    check(/じっくり照合タイプ/.test(doneStyle) && /正解・不正解はここでは出しません/.test(doneStyle), '研修修了：タイプ診断と「正解・不正解は出しません」が出る');
+    check(/じっくり照合タイプ/.test(doneStyle) && /判定までの時間/.test(doneStyle) && !/1件あたりの照合/.test(doneStyle), '研修修了：タイプ診断が出る（照合の回数の行は出さない）');
     check(!/正解率|点数|\d+ ?問中/.test(doneStyle), '研修修了：正誤や点数を出していない');
     await snap('12b-done-style');
     check(['consent', 'preIntro', 'pre', 'block1', 'tlx1', 'block2', 'tlx2', 'postIntro', 'post', 'survey', 'done'].every((k) => typeof s.phaseTimes[k] === 'number'), '各段階の開始時刻を記録');

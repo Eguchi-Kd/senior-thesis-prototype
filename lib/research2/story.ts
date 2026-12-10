@@ -31,16 +31,14 @@ export const TEST_FRAME: Record<TestPhase, { kicker: string; title: string; line
   },
 };
 
-/** 学習ブロックの前の掲示。ゲームと資料で同じ形・同じ長さにする */
-export const BLOCK_FRAME: Record<LearnKind, { title: string; what: string; line: StoryLine }> = {
+/** 学習ブロックの前の掲示。ゲームと資料で同じ形・同じ長さにする。説明文は先輩の一言と同じ内容だったので置かない（2026-12-11） */
+export const BLOCK_FRAME: Record<LearnKind, { title: string; line: StoryLine }> = {
   game: {
     title: "実地研修",
-    what: "窓口に立って、相談者の資料と届いた通知を見比べ、判定します（2件）。",
     line: { speaker: "senpai", text: "ここからは窓口での研修。最初に操作を教えるから、そのあと2件を担当してね。" },
   },
   material: {
     title: "研修資料",
-    what: "窓口に届いた相談の事例と、その答えと解説を読みます（2件）。",
     line: { speaker: "senpai", text: "ここからは研修資料を読む時間。私がまとめた事例を2件、自分のペースで読んでね。" },
   },
 };

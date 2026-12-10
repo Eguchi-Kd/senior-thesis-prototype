@@ -140,7 +140,6 @@ export function BlockIntro({ kind, index, onStart }: { kind: LearnKind; index: n
       <article className={paper}>
         <PaperHeader kicker={`研修 ${index + 1} / 2`} title={f.title} />
         <StoryNote line={f.line} />
-        <p className="mt-3 text-[17px] leading-relaxed">{f.what}</p>
         <div className="mt-5 text-right">
           <button type="button" onClick={onStart} className={deskButton}>
             はじめる →
@@ -419,9 +418,8 @@ function PlayStyleCard({ result }: { result: PlayStyleResult }) {
         {result.sure ? "判定には、自信を持って丸を付けていました。" : "確信度は、控えめに付けていました。"}
       </p>
       <p className="mt-1 text-[13px] text-[var(--desk-slate)]">
-        1件あたりの照合 {result.avgComparisons} 回 ／ 判定までの時間 約{Math.round(result.medianRtMs / 1000)}秒 ／ 確信度の平均 {result.meanConfidence}
+        判定までの時間 約{Math.round(result.medianRtMs / 1000)}秒 ／ 確信度の平均 {result.meanConfidence}
       </p>
-      <p className="mt-1 text-[13px] text-[var(--desk-slate)]">正解・不正解はここでは出しません（1週間後のふりかえりテストのあとで答え合わせをします）。</p>
     </section>
   );
 }

@@ -71,8 +71,3 @@ export function withStudy2Text(c: Case): Case {
   const documents = replaceDocs(c.documents, STUDY2_DOCS[c.scenarioId]);
   return t ? { ...c, documents, keyPoints: t.keyPoints, learningPoint: t.learningPoint } : { ...c, documents };
 }
-
-/** 手口カードに出す「覚えておくこと」（研究2の短い文面。なければ元の文面） */
-export function study2LearningPoint(scenarioId: number, original: string): string {
-  return STUDY2_CONCISE[scenarioId]?.learningPoint ?? original;
-}

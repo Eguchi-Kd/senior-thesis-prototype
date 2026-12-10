@@ -220,9 +220,15 @@ export function HintBody({ hint, penalty }: { hint: string; penalty: number }) {
 
 const OUTCOME_LABEL = { hit: "詐欺を止めた", miss: "詐欺を見逃した", fa: "本物を止めてしまった", cr: "本物を通した" } as const;
 
-/** 解説メモ：判定後に机へ出る。研究1と同じ keyPoints・explanation・learningPoint をそのまま */
+/** 解説メモ：判定後に机へ出る。研究1と同じ keyPoints・explanation・learningPoint をそのまま（研究2は lib/research2/conciseText.ts の短い文面に差し替えて渡される） */
 export function ReviewBody({ caseData, log, trust, newCard }: { caseData: Case; log: CaseLog; trust: number; newCard: boolean }) {
   const practice = caseData.isPractice;
+  // 研究モード（研究2）：練習の手順は練習中の案内で、止めすぎのコストは導入で伝えているので、練習の後は見出しだけにする。
+  // 照合は任意の補助機能なので、決め手の照合をしたかどうかも出さない
+  const studyMode = useDeskStore((st) => st.studyMode);
+  if (practice && studyMode) {
+    return <p className="font-pixel text-lg font-bold text-[var(--desk-ink)]">練習おわり（正解はありません）</p>;
+  }
   const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`);
   if (practice) {
     return (
@@ -265,9 +271,11 @@ export function ReviewBody({ caseData, log, trust, newCard }: { caseData: Case; 
             </div>
           </div>
         ))}
-      <p className={`font-pixel rounded-sm p-1.5 text-[14px] ${log.keyPairCompared ? "bg-[#e6f0e4]" : "bg-white/60"}`}>
-        {log.keyPairCompared ? "✓ 決め手の照合をしていました" : "– 決め手の照合はしていませんでした"}
-      </p>
+      {!studyMode && (
+        <p className={`font-pixel rounded-sm p-1.5 text-[14px] ${log.keyPairCompared ? "bg-[#e6f0e4]" : "bg-white/60"}`}>
+          {log.keyPairCompared ? "✓ 決め手の照合をしていました" : "– 決め手の照合はしていませんでした"}
+        </p>
+      )}
       <details className="rounded-sm bg-white/70 p-1.5">
         <summary className="font-pixel cursor-pointer text-[14px] font-bold">詳しい解説を読む</summary>
         <p className="mt-1 text-[15px] leading-relaxed">{caseData.explanation}</p>

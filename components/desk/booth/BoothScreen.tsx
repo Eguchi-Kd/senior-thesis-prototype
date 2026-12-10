@@ -9,6 +9,7 @@ import { getPersona, reactionFor } from "@/lib/desk/personas";
 import { SCORE_HINT } from "@/lib/desk/scoring";
 import { playSound } from "@/lib/desk/sfx";
 import { asset } from "@/lib/basePath";
+import { useDeskStore } from "@/store/deskStore";
 import type { PaperVariant } from "./Paper";
 import { DeskDoc, type DocPos } from "./DeskDoc";
 import { BulletinBody, EvidenceBody, HintBody, Ink, PhoneBody, ReviewBody, SlipBody } from "./docs";
@@ -720,7 +721,9 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
   const glassH = Math.round(size.h * 0.5);
   const mini = miniSize(size);
   const anyOnDesk = ALL_KEYS.some((k) => docs[k].place === "desk" && k !== "bulletin");
-  const heading = caseData.isPractice ? "練習" : `${day}日目　案件 ${indexInDay}/${casesInDay}`;
+  // 研究モード（研究2）は1日で終わるので「1日目」を出さない
+  const studyMode = useDeskStore((st) => st.studyMode);
+  const heading = caseData.isPractice ? "練習" : studyMode ? `案件 ${indexInDay}/${casesInDay}` : `${day}日目　案件 ${indexInDay}/${casesInDay}`;
   const expression = stage === "returned" && log && !caseData.isPractice ? (log.correct ? "happy" : "upset") : "neutral";
 
   // 書類の中身。関係する状態が変わった時だけ作り直す（DeskDoc の memo を効かせるため）
@@ -761,7 +764,7 @@ export function BoothScreen({ caseData, day, indexInDay, casesInDay, order, trus
   const docTitle = (key: DocKey) => {
     if (key === "phone") return "相談者のスマホ";
     if (key === "slip") return "相談票";
-    if (key === "bulletin") return `窓口だより（${day}日目）`;
+    if (key === "bulletin") return studyMode ? "窓口だより" : `窓口だより（${day}日目）`;
     return caseData.documents.find((d) => d.docId === key)?.label ?? MINI_LABEL[key];
   };
 
