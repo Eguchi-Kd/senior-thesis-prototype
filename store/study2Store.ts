@@ -258,7 +258,8 @@ export const useStudy2Store = create<Study2State>()(
         const now = Date.now();
         if (manualGroup === null) {
           // 自動割付で割り付け済みなら再開。同意前（未割付）で待っている状態もそのまま使う
-          if (s.participantCode && (s.assignMethod === "counter" || s.assignMethod === "fallback")) return;
+          // ただし、テスト実行（?test=1）で始めたタブを本番の URL で開き直したときは再開しない（本番の参加者に testRun: true が付くのを防ぐ）
+          if (s.participantCode && (s.assignMethod === "counter" || s.assignMethod === "fallback") && s.testRun === testRun) return;
           if (!s.participantCode && s.group === null && s.device !== null && s.testRun === testRun) return;
           set({ ...initialState(), testRun, startedAt: now, device: readDevice(), phaseTimes: { consent: now } });
           return;

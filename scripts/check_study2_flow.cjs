@@ -327,7 +327,7 @@ async function main() {
     check(s.tlx[0].mental === 0 && s.tlx[0].frustration === 15 && s.tlx[1].performance === 20, 'スライダーの値がそのまま記録される');
     check(s.tlx[1].physical === 10, '未回答のつまみの位置（中央）と同じ値を選んでも回答として記録される');
     check(s.survey?.preference === 'game' && s.survey.gameEnjoy === 4, 'アンケートを記録');
-    check(s.playStyle === null && s.contentVersion === 'study2-v8-8q' && s.schemaVersion === 4, 'ゲームを飛ばしたのでタイプ診断は null、版は study2-v8-8q・保存形式 4');
+    check(s.playStyle === null && s.contentVersion === 'study2-v9-8q' && s.schemaVersion === 4, 'ゲームを飛ばしたのでタイプ診断は null、版は study2-v9-8q・保存形式 4');
     check(s.assignMethod === 'manual' && s.assignSlot === null && s.group === 2, 'URL で指定したグループは assignMethod: manual で記録');
     // タイプ診断の表示：保存された状態に診断結果を入れて再読み込み → 研修修了に出る。正誤は出さない
     await evaluate(`(()=>{const k='scamDetective.study2';const o=JSON.parse(sessionStorage.getItem(k));o.state.playStyle={id:'carefulChecker',cases:2,avgComparisons:3,medianRtMs:150000,meanConfidence:4.5,sure:true};sessionStorage.setItem(k,JSON.stringify(o));})()`);
@@ -383,6 +383,12 @@ async function main() {
     await waitFor(/全部で8問/);
     const again = await state('scamDetective.study2');
     check(again.participantCode === auto.participantCode && again.group === auto.group, '自動割付：再読み込みしても割り付け直さない');
+    // テスト実行（?test=1）で割り付けたタブを本番の URL で開き直したときは、続きにせず同意からやり直す
+    await evaluate(`(()=>{const k='scamDetective.study2';const o=JSON.parse(sessionStorage.getItem(k));o.state.testRun=true;sessionStorage.setItem(k,JSON.stringify(o));})()`);
+    await open(base + 'study/?g=1');
+    await waitFor(/研究への参加の確認/);
+    const fresh = await state('scamDetective.study2');
+    check(!fresh.participantCode && fresh.testRun === false, `テスト実行のタブを本番の URL で開き直すと、同意からやり直す（コード：${fresh.participantCode || 'なし'}）`);
 
     check(errors.length === 0, `ページの未処理例外 ${errors.length} 件${errors.length ? '：' + errors[0] : ''}`);
   } catch (e) {
