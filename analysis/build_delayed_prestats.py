@@ -46,6 +46,7 @@ def main():
 
     people = {}
     pre_scores = []
+    sums = {"total": 0, "fraud": 0, "safe": 0, "clue": 0}
     for s in sessions:
         code = s.get("participantCode")
         pre = s.get("preTest") or []
@@ -60,14 +61,22 @@ def main():
         # 全体の平均は、最後まで終えた人（デモを除く）の事前テストで出す（分析対象と同じ）
         if s.get("completed") and len(s.get("postTest") or []) == 8 and code not in DEMO_CODES:
             pre_scores.append(sum(v[0] for v in answers.values()))
+            for a in pre:
+                ok = 1 if a.get("correct") else 0
+                sums["total"] += ok
+                sums["fraud" if a.get("isFraud") else "safe"] += ok
+                sums["clue"] += 1 if a.get("clueCorrect") else 0
 
     avg = round(sum(pre_scores) / len(pre_scores), 1) if pre_scores else None
+    avgs = {k: round(v / len(pre_scores), 2) for k, v in sums.items()} if pre_scores else None
     body = (
         "// このファイルは analysis/build_delayed_prestats.py が生成する。手で編集しない。\n"
         "// 遅延テストの終了画面で、初回テスト（事前）の結果と比べるための表。\n"
         "// キーは SHA-256(\"scam-detective:\" + 参加者コード) の先頭16桁。値は twinId → [正誤(1/0), 評定(1〜6), 決め手の正誤(1/0)]。\n\n"
         f"export const PRE_AVERAGE_CORRECT: number | null = {json.dumps(avg)};\n"
-        f"export const PRE_AVERAGE_N = {len(pre_scores)};\n\n"
+        f"export const PRE_AVERAGE_N = {len(pre_scores)};\n"
+        "/** 参加者全体の初回の平均（正解数・詐欺を見抜けた数・本物と判断できた数・決め手を当てた数） */\n"
+        f"export const PRE_AVERAGES: {{ total: number; fraud: number; safe: number; clue: number }} | null = {json.dumps(avgs)};\n\n"
         "export const PRE_STATS: Record<string, Record<string, [number, number, number]>> = "
         + json.dumps(people, ensure_ascii=False, indent=1)
         + ";\n"

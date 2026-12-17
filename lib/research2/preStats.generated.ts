@@ -4,6 +4,8 @@
 
 export const PRE_AVERAGE_CORRECT: number | null = 5.9;
 export const PRE_AVERAGE_N = 27;
+/** 参加者全体の初回の平均（正解数・詐欺を見抜けた数・本物と判断できた数・決め手を当てた数） */
+export const PRE_AVERAGES: { total: number; fraud: number; safe: number; clue: number } | null = {"total": 5.89, "fraud": 2.7, "safe": 3.19, "clue": 4.78};
 
 export const PRE_STATS: Record<string, Record<string, [number, number, number]>> = {
  "6162391d509c131c": {

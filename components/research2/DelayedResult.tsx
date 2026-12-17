@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Portrait } from "@/components/desk/Portrait";
 import { asset } from "@/lib/basePath";
 import { STUDY2_TEMPLATES } from "@/lib/research2/items";
-import { PRE_AVERAGE_CORRECT, PRE_AVERAGE_N, PRE_STATS } from "@/lib/research2/preStats.generated";
+import { PRE_AVERAGE_CORRECT, PRE_AVERAGE_N, PRE_AVERAGES, PRE_STATS } from "@/lib/research2/preStats.generated";
 import { RATING_LABELS, type ClueField, type RatingTestItem } from "@/lib/research2/testItems";
 import type { Study2Answer } from "@/store/study2Store";
 
@@ -134,19 +134,29 @@ function Pix({ src, size, className = "" }: { src: string; size: number; classNa
   return <img src={asset(`/desk/${src}`)} alt="" width={size} height={size} className={`pixelated inline-block ${className}`} style={{ width: size, height: size }} aria-hidden />;
 }
 
-/** 初回と今回を横棒で並べる */
-function CompareBar({ icon, label, pre, now, max }: { icon: string; label: string; pre: number | null; now: number; max: number }) {
+/** 参加者全体の平均を示す赤い縦線（棒の枠の中に置く） */
+function AvgLine({ avg, max }: { avg: number | null; max: number }) {
+  if (avg === null) return null;
+  return <div className="absolute -top-0.5 -bottom-0.5 w-[3px] -translate-x-1/2 rounded-full bg-[var(--desk-red)]" style={{ left: `${(avg / max) * 100}%` }} aria-hidden />;
+}
+
+/** 初回と今回を横棒で並べる。avg は参加者全体の初回の平均（赤線） */
+function CompareBar({ icon, label, pre, now, max, avg }: { icon: string; label: string; pre: number | null; now: number; max: number; avg: number | null }) {
   const w = (v: number) => `${(v / max) * 100}%`;
   return (
     <div className="flex items-center gap-3">
       <Pix src={icon} size={40} className="shrink-0" />
       <div className="min-w-0 flex-1">
-        <p className="text-[15px] font-bold">{label}</p>
+        <p className="text-[15px] font-bold">
+          {label}
+          {avg !== null && <span className="ml-2 text-[12px] font-normal text-[var(--desk-red)]">平均 {avg.toFixed(1)}</span>}
+        </p>
         {pre !== null && (
           <div className="mt-1 flex items-center gap-2 text-[13px]">
             <span className="w-10 shrink-0 text-[var(--desk-slate)]">初回</span>
-            <div className="h-3.5 flex-1 rounded-sm bg-[var(--desk-paper-shade)]">
+            <div className="relative h-3.5 flex-1 rounded-sm bg-[var(--desk-paper-shade)]">
               <div className="h-full rounded-sm bg-[var(--desk-ash)]" style={{ width: w(pre) }} />
+              <AvgLine avg={avg} max={max} />
             </div>
             <span className="w-12 shrink-0 text-right tabular-nums">
               {pre}/{max}
@@ -155,8 +165,9 @@ function CompareBar({ icon, label, pre, now, max }: { icon: string; label: strin
         )}
         <div className="mt-1 flex items-center gap-2 text-[13px]">
           <span className="w-10 shrink-0 font-bold text-[var(--desk-navy)]">今回</span>
-          <div className="h-3.5 flex-1 rounded-sm bg-[var(--desk-paper-shade)]">
+          <div className="relative h-3.5 flex-1 rounded-sm bg-[var(--desk-paper-shade)]">
             <div className="h-full rounded-sm bg-[var(--desk-blue)]" style={{ width: w(now) }} />
+            <AvgLine avg={avg} max={max} />
           </div>
           <span className="w-12 shrink-0 text-right font-bold tabular-nums">
             {now}/{max}
@@ -271,10 +282,10 @@ export function DelayedResult({ code, items, answers }: { code: string; items: R
             <p className="mt-2 text-center text-[15px]">{loading ? "初回の記録を読み込んでいます…" : growthText(preScore?.total ?? null, now.total)}</p>
 
             <div className="mt-4 space-y-3">
-              <CompareBar icon="minis/phone.png" label="正解した問題" pre={preScore?.total ?? null} now={now.total} max={items.length} />
-              <CompareBar icon="props/stamp_red.png" label="詐欺を見抜けた" pre={preScore?.fraud ?? null} now={now.fraud} max={fraudN} />
-              <CompareBar icon="props/stamp_blue.png" label="本物を本物と判断できた" pre={preScore?.safe ?? null} now={now.safe} max={safeN} />
-              <CompareBar icon="props/bulb.png" label="決め手の行を当てた" pre={preScore?.clue ?? null} now={now.clue} max={items.length} />
+              <CompareBar icon="minis/phone.png" label="正解した問題" pre={preScore?.total ?? null} now={now.total} max={items.length} avg={PRE_AVERAGES?.total ?? null} />
+              <CompareBar icon="props/stamp_red.png" label="詐欺を見抜けた" pre={preScore?.fraud ?? null} now={now.fraud} max={fraudN} avg={PRE_AVERAGES?.fraud ?? null} />
+              <CompareBar icon="props/stamp_blue.png" label="本物を本物と判断できた" pre={preScore?.safe ?? null} now={now.safe} max={safeN} avg={PRE_AVERAGES?.safe ?? null} />
+              <CompareBar icon="props/bulb.png" label="決め手の行を当てた" pre={preScore?.clue ?? null} now={now.clue} max={items.length} avg={PRE_AVERAGES?.clue ?? null} />
             </div>
             {/* シナリオ別（手口ごとに2問） */}
             <p className="mt-4 text-[15px] font-bold">シナリオ別の正解数</p>
@@ -299,7 +310,8 @@ export function DelayedResult({ code, items, answers }: { code: string; items: R
             </div>
             {PRE_AVERAGE_CORRECT !== null && (
               <p className="mt-4 rounded-sm bg-[var(--desk-paper-shade)] p-2 text-center text-[13px]">
-                参考：参加者全体（{PRE_AVERAGE_N}人）の初回の平均は {PRE_AVERAGE_CORRECT} 問でした
+                <span className="mr-1 inline-block h-3 w-[3px] translate-y-0.5 rounded-full bg-[var(--desk-red)] align-baseline" aria-hidden />
+                赤線：参加者全体（{PRE_AVERAGE_N}人）の初回の平均（正解数の平均は {PRE_AVERAGE_CORRECT} 問）
               </p>
             )}
           </section>
