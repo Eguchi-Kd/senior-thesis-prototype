@@ -27,7 +27,7 @@ export const TEST_FRAME: Record<TestPhase, { kicker: string; title: string; line
   delayed: {
     kicker: "1週間後",
     title: "ふりかえりテスト",
-    line: { speaker: "chief", text: "1週間ぶりだね。研修の内容を覚えているか、確認テストで確かめよう。終わったら答え合わせをしよう。" },
+    line: { speaker: "chief", text: "1週間ぶりだね。研修の内容を覚えているか、確認テストで確かめよう。" },
   },
 };
 

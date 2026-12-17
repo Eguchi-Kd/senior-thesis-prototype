@@ -114,8 +114,10 @@ export function TestIntro({ phase, withPractice, onStart }: { phase: keyof typeo
           <li>「相談者の控え」と「届いた通知」を見比べ、6つのボタンから1つ選びます。</li>
           <li>判定の決め手になった食い違い（または一致）に気づいた行を、控えか通知のどちらか1つクリックします。どちらを選んでも同じに扱います（なければ「特になし／勘で答えた」）。</li>
         </ol>
-        {/* 家族の手口の問題は送信元が名前か番号かで判断するため、この前提だけは残す（問題 v0 の監査で必要とされた） */}
-        <p className="mt-3 rounded-sm bg-[var(--desk-paper-shade)] p-2.5 text-[15px] leading-relaxed">送信元が名前なら連絡先に登録済み、電話番号なら未登録の相手です。</p>
+        {/* 家族の手口の問題は送信元が名前か番号かで判断するため、この前提だけは残す（問題 v0 の監査で必要とされた）。遅延テストでは出さない（2026-12-18 依頼） */}
+        {phase !== "delayed" && (
+          <p className="mt-3 rounded-sm bg-[var(--desk-paper-shade)] p-2.5 text-[15px] leading-relaxed">送信元が名前なら連絡先に登録済み、電話番号なら未登録の相手です。</p>
+        )}
         <div className="mt-5 text-right">
           {withPractice ? (
             <button type="button" onClick={() => setPracticing(true)} className={deskButton}>
